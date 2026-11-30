@@ -1,0 +1,2 @@
+# Optional dependency set for the SAADA CSV/Excel structural profiler.
+openpyxl>=3.1,<4
