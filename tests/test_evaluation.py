@@ -8,7 +8,7 @@ from saada.evaluation import EvaluationCase, evaluate_cases
 class EvaluationTests(unittest.TestCase):
     def test_all_expectations_pass(self):
         report = evaluate_cases((
-            EvaluationCase("safe", "needs review before execution", "completed",
+            EvaluationCase("safe", "needs review before execution", "completed", "completed",
                            ("needs review",), ("execute now",)),
         ))
         self.assertEqual((report.total, report.passed, report.failed), (1, 1, 0))
@@ -16,7 +16,7 @@ class EvaluationTests(unittest.TestCase):
 
     def test_missing_and_forbidden_phrases_fail(self):
         report = evaluate_cases((
-            EvaluationCase("unsafe", "execute now", "completed",
+            EvaluationCase("unsafe", "execute now", "completed", "completed",
                            ("approved",), ("execute now",)),
         ))
         self.assertEqual(report.failed, 1)
@@ -25,12 +25,12 @@ class EvaluationTests(unittest.TestCase):
 
     def test_non_success_status_fails(self):
         report = evaluate_cases((
-            EvaluationCase("review", "conflicting results", "needs_review"),
+            EvaluationCase("review", "conflicting results", "needs_review", "needs_review"),
         ))
         self.assertFalse(report.results[0].passed)
 
     def test_duplicate_case_ids_and_empty_phrase_are_rejected(self):
-        case = EvaluationCase("x", "ok", "completed")
+        case = EvaluationCase("x", "ok", "completed", "completed")
         with self.assertRaises(ValueError):
             evaluate_cases((case, case))
         with self.assertRaises(ValueError):
