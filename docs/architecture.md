@@ -1,44 +1,37 @@
-# SAADA — Initial Architecture
+# SAADA — Architecture
 
-## Current state
+## Current implementation
 
-SAADA is at repository-foundation stage. The repository contains a dependency-free Python core for status, policy decisions, task lifecycle, dependency-aware planning, a local coordinator entry point, and in-memory approval/audit record primitives. It does not yet contain an application runtime, API, database, authenticated identity provider, or cloud deployment.
+SAADA is a local Python prototype organized into small, deterministic modules:
 
-The architecture below is a target design to validate incrementally, not a claim that these systems already exist.
+1. **Core:** status metadata with no external I/O.
+2. **Domain:** task lifecycle, prioritization, dependency planning, and a coordinator that plans but does not execute.
+3. **Policy:** fail-closed allowlist for explicitly named local actions.
+4. **Local persistence:** SQLite task repository plus a separate SQLite security repository for approval lifecycle records and audit events.
+5. **HTTP edge:** a standard-library WSGI application exposing public health and shared-token-protected task routes.
+6. **Quality controls:** unit/integration tests and GitHub Actions checks.
 
-## Proposed logical layers
+The HTTP edge currently supports `GET /health`, `GET/POST /v1/tasks`, `GET /v1/tasks/{task_id}`, and `POST /v1/tasks/{task_id}/transitions`.
 
-1. **Experience layer** — web/mobile interfaces and accessibility.
-2. **API layer** — authenticated request handling, input validation, rate limits, and versioned contracts.
-3. **Orchestration layer** — objective intake, deterministic task planning, dependency management, and human approval checkpoints.
-4. **Domain modules** — isolated business capabilities with explicit interfaces.
-5. **Data layer** — persistence, migrations, backups, retention, and access controls.
-6. **Integration layer** — external providers behind adapters; no provider credentials in source code.
-7. **Operations layer** — observability, audit events, CI, deployment controls, and incident procedures.
+## Security boundaries and limitations
 
-## Cross-cutting requirements
+- The bearer token is shared; it is not a user identity provider and does not provide roles, tenant isolation, or per-resource authorization.
+- Approval records can be persisted locally, but the repository methods are not exposed as approval HTTP endpoints. A caller-supplied actor ID must never be treated as authenticated identity.
+- Audit events are append-only through SQLite triggers in the normal application database. A privileged process or database administrator can still alter the database file or schema.
+- Local SQLite files do not provide managed encryption, remote replication, backups, restore drills, or tamper-evident audit integrity.
+- The development WSGI server is loopback-bound by default and is not an internet-facing production server.
+- No cloud provider integration, deployment, external action executor, or persistent background worker is configured.
 
-- Authentication and authorization are separate concerns.
-- Enforce least privilege at every boundary.
-- Validate and normalize untrusted input.
-- Use structured logs without secrets or unnecessary personal data.
-- Make retries idempotent where practical.
-- Define timeouts, quotas, and failure behavior for external calls.
-- Add tests for security-sensitive and business-critical behavior.
-- Keep development, test, and production environments separate.
-- Require authenticated, distinct human approval for sensitive operations; approval must be bound to the exact action and resource and protected against replay.
+## Target logical layers
 
-## Google Cloud integration gate
+1. **Experience:** accessible web/mobile interface and user workflow.
+2. **Identity and API:** authoritative identity provider, server-side authorization, request validation, quotas, and versioned contracts.
+3. **Orchestration:** objective intake, deterministic planning, task lifecycle, and explicit approval checkpoints.
+4. **Specialist modules:** isolated capabilities behind narrow interfaces and least-privilege adapters.
+5. **Data:** managed storage, migrations, encryption, backups, retention, and recovery.
+6. **Integrations:** external providers using short-lived credentials and scoped identities.
+7. **Operations:** telemetry, protected audit, CI/CD, incident response, and rollback.
 
-Cloud integration must not proceed until the owner confirms:
-- the exact Google Cloud project and environment;
-- required APIs and billing readiness;
-- the workload identity and minimum roles;
-- data location, retention, and backup requirements;
-- monitoring, budget alerts, and rollback procedure.
+## Production gates
 
-Prefer Workload Identity Federation for CI where supported. Avoid downloaded service-account keys. Never grant broad Owner or Editor roles as a convenience.
-
-## Decision process
-
-Record material architecture choices in `docs/decisions/` using short Architecture Decision Records (ADRs). Each ADR should state context, options, decision, consequences, and date.
+Production use requires a selected identity provider, per-user authorization, trusted identity-bound approvals, remote protected audit, managed secrets and storage, backups and recovery testing, rate limiting, observability, threat modeling, independent security review, and a staged deployment plan. A green unit-test workflow alone does not satisfy these gates.
