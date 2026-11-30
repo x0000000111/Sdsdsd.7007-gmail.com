@@ -49,7 +49,7 @@ class DataAnalysisTests(unittest.TestCase):
 
     def test_output_cannot_overwrite_input(self):
         path = self.root / "source.csv"
-        original = "id,value\\n1,secret\\n"
+        original = "id,value\n1,secret\n"
         path.write_text(original, encoding="utf-8")
         with self.assertRaises(SystemExit):
             main([str(path), "--output", str(path)])
