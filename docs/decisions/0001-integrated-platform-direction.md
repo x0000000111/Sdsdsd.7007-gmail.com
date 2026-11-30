@@ -2,15 +2,16 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-30
-- **Context:** SAADA needs a coherent direction that combines a personal assistant experience with specialized, coordinated capabilities rather than disconnected tools.
+- **Context:** SAADA needs a coherent direction combining an assistant experience with specialized, coordinated capabilities.
 - **Options considered:**
   - A personal assistant only.
-  - A collection of independent specialized agents.
-  - An integrated platform with a central coordinator, assistant experience, and separately governed specialist agents.
-- **Decision:** Build SAADA as an integrated assistant and orchestration platform. A central coordinator owns task planning and lifecycle; specialist agents and external integrations are added behind explicit interfaces and least-privilege policy gates.
+  - A collection of independent specialist agents.
+  - An integrated platform with a central coordinator and separately governed specialist capabilities.
+- **Decision:** Build SAADA as an integrated assistant and orchestration platform. The coordinator owns task planning and lifecycle; specialist capabilities and external integrations remain behind explicit interfaces and least-privilege policy gates.
 - **Consequences:**
-  - Start with deterministic, testable task and policy primitives before introducing model-driven autonomy.
-  - Keep task state in memory until persistence, retention, and privacy requirements are approved.
-  - Require explicit authorization and human approval for privileged external actions, including cloud IAM changes, deployments, payments, and destructive data operations.
-  - Do not claim background execution, self-learning, or cloud connectivity until those capabilities are implemented and verified.
-- **Review trigger:** Revisit when initial user workflows, data classification, operating budget, and deployment environment are defined.
+  - Begin with deterministic, testable primitives before introducing model-driven autonomy.
+  - The repository now contains local task persistence, a development API, and local approval/audit persistence prototypes.
+  - These local prototypes do not establish production identity, authorization, tamper-proof audit, or cloud execution.
+  - Require explicit human authorization for privileged external actions, including cloud IAM changes, deployments, payments, and destructive operations.
+  - Do not claim background execution, self-learning, or cloud connectivity until implemented and independently verified.
+- **Review trigger:** Revisit when user workflows, data classification, operating budget, identity provider, and deployment environment are defined.
