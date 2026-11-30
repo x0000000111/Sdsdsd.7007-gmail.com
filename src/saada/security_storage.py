@@ -43,6 +43,44 @@ class SecurityRepository:
                 decided_at TEXT NOT NULL DEFAULT '',
                 consumed_at TEXT NOT NULL DEFAULT ''
             );
+            CREATE TRIGGER IF NOT EXISTS approval_requests_valid_transition
+            BEFORE UPDATE ON approval_requests
+            WHEN NOT (
+                (
+                    OLD.status = 'pending'
+                    AND NEW.status IN ('approved', 'rejected')
+                    AND NEW.request_id = OLD.request_id
+                    AND NEW.requester_id = OLD.requester_id
+                    AND NEW.action = OLD.action
+                    AND NEW.resource_id = OLD.resource_id
+                    AND NEW.expires_at = OLD.expires_at
+                    AND NEW.approver_id <> OLD.requester_id
+                    AND length(trim(NEW.approver_id)) > 0
+                    AND length(trim(NEW.decided_at)) > 0
+                    AND NEW.consumed_at = ''
+                )
+                OR
+                (
+                    OLD.status = 'approved'
+                    AND NEW.status = 'consumed'
+                    AND NEW.request_id = OLD.request_id
+                    AND NEW.requester_id = OLD.requester_id
+                    AND NEW.action = OLD.action
+                    AND NEW.resource_id = OLD.resource_id
+                    AND NEW.expires_at = OLD.expires_at
+                    AND NEW.approver_id = OLD.approver_id
+                    AND NEW.decided_at = OLD.decided_at
+                    AND length(trim(NEW.consumed_at)) > 0
+                )
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'invalid approval state transition');
+            END;
+            CREATE TRIGGER IF NOT EXISTS approval_requests_no_delete
+            BEFORE DELETE ON approval_requests
+            BEGIN
+                SELECT RAISE(ABORT, 'approval requests cannot be deleted');
+            END;
             CREATE TABLE IF NOT EXISTS audit_events (
                 event_id TEXT PRIMARY KEY,
                 timestamp TEXT NOT NULL,
@@ -95,7 +133,11 @@ class SecurityRepository:
                     (request_id, requester_id, action, resource_id, expires_at, status,
                      approver_id, decided_at, consumed_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    tuple(request.__dict__.values()),
+                    (
+                        request.request_id, request.requester_id, request.action,
+                        request.resource_id, request.expires_at, request.status,
+                        request.approver_id, request.decided_at, request.consumed_at,
+                    ),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ValueError("approval request ID already exists") from exc
