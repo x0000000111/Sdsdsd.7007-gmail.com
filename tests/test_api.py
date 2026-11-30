@@ -40,6 +40,7 @@ class ApiTests(unittest.TestCase):
     def test_tasks_require_authentication(self):
         response = self.request("GET", "/v1/tasks", token="")
         self.assertTrue(response["status"].startswith("401"))
+        self.assertEqual(response["headers"]["WWW-Authenticate"], "Bearer")
 
     def test_create_list_read_and_transition(self):
         created = self.request("POST", "/v1/tasks", {
