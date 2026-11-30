@@ -47,7 +47,7 @@ This document does not change global or per-app permission settings.
 
 ## 5. Validation and limitations
 
-The local runtime smoke test passed. Repository unit tests are provided for the new module; they must be run in the repository CI before the feature is considered integrated. No GitHub Actions workflow result is claimed by this document.
+The local runtime smoke test passed. A dedicated GitHub Actions workflow now installs the optional Excel dependency and runs the profiler-specific test suite. The general repository workflow also runs the broader SAADA suite. The dedicated workflow result must pass before merge; do not treat the general workflow's optional-dependency skip as full Excel coverage.
 
 No claim is made that all 320 actions were individually invoked or function-tested. A tool inventory is not equivalent to a complete integration health check. Each connector needs a scoped contract test using a harmless read operation, followed by a separate write-path test in a sandbox where available.
 
