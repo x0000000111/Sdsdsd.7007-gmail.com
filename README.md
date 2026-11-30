@@ -1,43 +1,56 @@
 # SAADA
 
-A secure, modular foundation for the SAADA project.
+A secure, modular foundation for an assistant and workflow-orchestration platform.
 
-> Status: foundation and local planning prototype. No cloud resources are provisioned, no deployment is active, and no external account permissions are changed by this repository.
+> **Current status:** local prototype under development. No cloud resources are provisioned, no deployment is active, and this repository has not changed external account permissions.
 
-## Project principles
+## Principles
 
-- **Security first:** least privilege, secret isolation, explicit human approvals for privileged actions.
-- **Verify before change:** inspect, test, and review changes before applying them.
-- **Modular architecture:** keep capabilities separated behind clear interfaces.
-- **Auditable operations:** document decisions, changes, and operational outcomes.
-- **Human control:** production deployments and cloud IAM changes require an authorized human review.
+- Least privilege and secret isolation.
+- Verify before changing external systems.
+- Separate planning, approval, and execution.
+- Human authorization for privileged operations.
+- Auditable changes and explicit operational ownership.
 
-## Current capabilities
+## Implemented capabilities
 
-- Dependency-free Python core.
-- Validated in-memory task lifecycle and stable priority ordering.
-- Dependency-aware task planning with cycle detection.
-- Local coordinator entry point that validates an objective and returns a plan.
+- Dependency-free Python core and validated task lifecycle.
+- Dependency-aware task planning and a local coordinator (planning only).
 - Fail-closed local action policy.
-- In-memory approval lifecycle with distinct approver, bounded expiry, action/resource binding, and one-time consumption.
-- Minimal audit-event data contract.
+- SQLite task repository with transactional state transitions.
+- Local WSGI API for health and authenticated task CRUD/transitions.
+- Bounded JSON parsing, duplicate-key rejection, non-standard constant rejection, safe response headers, and method validation.
+- SQLite approval lifecycle persistence with expiry, distinct requester/approver, action/resource binding, and one-time consumption.
+- SQLite audit event persistence with append-only update/delete triggers.
 
-These are library primitives, not a deployed service. Approval and audit records are not durable, and the project does not yet authenticate users or execute external actions.
+## Important limitations
 
-## Getting started
+This is not a production service. The HTTP API uses one shared bearer token and therefore does not provide real per-user identity, RBAC, tenant isolation, or independent human approval. Approval and audit persistence are local SQLite prototypes; append-only triggers are not tamper-proof against a database administrator or compromised process. There is no remote audit sink, managed identity provider, cloud deployment, external action executor, automated backup, or disaster-recovery process.
 
-Run the core checks with:
+The OpenAPI document includes future planning and approval routes for design purposes; those routes are not currently exposed by the HTTP server.
+
+## Run checks
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-Review `docs/architecture.md`, `docs/security-model.md`, and `docs/roadmap.md` before extending the system.\n\n## Run the local API prototype\n\nSet a private random token of at least 32 characters and a database path, then run the development server (binds to loopback by default):\n\n```bash\nexport SAADA_API_TOKEN='replace-with-a-private-random-token-of-at-least-32-characters'\nexport SAADA_DATABASE_PATH='./saada.sqlite3'\nPYTHONPATH=src python3 -m saada.server\n```\n\nThe server exposes `GET /health` and authenticated `GET/POST /v1/tasks`, `GET /v1/tasks/{task_id}`, and `POST /v1/tasks/{task_id}/transitions`. Use `Authorization: Bearer $SAADA_API_TOKEN`. The Python standard-library WSGI server is for local development only; do not expose it directly to the internet or treat the shared token as production authentication.
+## Run the local API prototype
+
+Set a private random token of at least 32 characters and a database path:
+
+```bash
+export SAADA_API_TOKEN='replace-with-a-private-random-token-of-at-least-32-characters'
+export SAADA_DATABASE_PATH='./saada.sqlite3'
+PYTHONPATH=src python3 -m saada.server
+```
+
+The server binds to loopback by default and exposes `GET /health`, authenticated `GET/POST /v1/tasks`, `GET /v1/tasks/{task_id}`, and `POST /v1/tasks/{task_id}/transitions`. Send the token using `Authorization: Bearer $SAADA_API_TOKEN`. The Python standard-library WSGI server is for local development only; do not expose it directly to the internet or treat the shared token as production authentication.
 
 ## Cloud integration
 
-Google Cloud integration is intentionally not configured yet. Before enabling it, identify the exact project, required APIs, billing status, runtime identity, and minimum IAM roles. Prefer workload identity federation or another short-lived credential mechanism over long-lived service-account keys. Never commit credentials, tokens, private keys, or personal data.
+Google Cloud integration is intentionally not configured. Before any setup, confirm the exact project, billing status, required APIs, region, runtime identity, least-privilege IAM roles, budget alerts, and rollback plan. Prefer workload identity federation or short-lived credentials over service-account keys. Never commit credentials, tokens, private keys, or personal data.
 
 ## License
 
-No license has been selected yet. Until one is added, do not assume this code is available for unrestricted reuse.
+No license has been selected. Do not assume the code is available for unrestricted reuse.
