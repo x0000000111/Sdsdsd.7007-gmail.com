@@ -74,6 +74,14 @@ class SecurityRepositoryTests(unittest.TestCase):
                     action="task.create", outcome="success", reason_code="created",
                 )
                 self.assertEqual(event.event_id, "event-1")
+                with self.assertRaises(Exception):
+                    repo._connection.execute(
+                        "UPDATE audit_events SET outcome = 'failure' WHERE event_id = 'event-1'"
+                    )
+                with self.assertRaises(Exception):
+                    repo._connection.execute(
+                        "DELETE FROM audit_events WHERE event_id = 'event-1'"
+                    )
                 with self.assertRaises(ValueError):
                     repo.append_audit(
                         event_id="event-1", timestamp=NOW, actor_id="opaque-1",
