@@ -17,13 +17,13 @@ class FirebaseAdapterTests(unittest.TestCase):
             "sub": "user-123",
             "saada_role": "reader",
         }
-        self.fake_auth = types.SimpleNamespace(
-            verify_id_token=self.verify_id_token
-        )
-        self.fake_admin = types.SimpleNamespace(
-            get_app=self.get_app,
-            initialize_app=self.initialize_app,
-        )
+        self.fake_auth = types.ModuleType("firebase_admin.auth")
+        self.fake_auth.verify_id_token = self.verify_id_token
+        self.fake_admin = types.ModuleType("firebase_admin")
+        self.fake_admin.__path__ = []
+        self.fake_admin.get_app = self.get_app
+        self.fake_admin.initialize_app = self.initialize_app
+        self.fake_admin.auth = self.fake_auth
 
     def verify_id_token(self, token, check_revoked=False):
         self.calls.append((token, check_revoked))
@@ -54,10 +54,11 @@ class FirebaseAdapterTests(unittest.TestCase):
         self.assertIn(("initialize", {"projectId": "test-project"}), self.calls)
 
     def test_existing_sdk_app_for_different_project_is_rejected(self):
-        admin = types.SimpleNamespace(
-            get_app=lambda: types.SimpleNamespace(project_id="wrong-project"),
-            initialize_app=self.initialize_app,
-        )
+        admin = types.ModuleType("firebase_admin")
+        admin.__path__ = []
+        admin.get_app = lambda: types.SimpleNamespace(project_id="wrong-project")
+        admin.initialize_app = self.initialize_app
+        admin.auth = self.fake_auth
         with patch.dict(sys.modules, {
             "firebase_admin": admin,
             "firebase_admin.auth": self.fake_auth,
