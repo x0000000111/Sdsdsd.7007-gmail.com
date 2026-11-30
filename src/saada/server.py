@@ -8,6 +8,8 @@ from .api import create_app
 
 def main():
     host = os.environ.get("SAADA_HOST", "127.0.0.1")
+    if host != "127.0.0.1":
+        raise SystemExit("SAADA_HOST must remain 127.0.0.1 for the development server")
     port_text = os.environ.get("SAADA_PORT", "8080")
     try:
         port = int(port_text)
