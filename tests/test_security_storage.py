@@ -1,0 +1,94 @@
+"""Tests for durable local approval and audit persistence."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from saada.security_storage import SecurityRepository
+
+
+NOW = "2026-11-30T12:00:00+00:00"
+EXPIRY = "2026-12-01T12:00:00+00:00"
+
+
+class SecurityRepositoryTests(unittest.TestCase):
+    def test_approval_survives_reopen_and_is_bound_and_one_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "security.sqlite3"
+            with SecurityRepository(path) as repo:
+                pending = repo.create_approval(
+                    request_id="approval-1", requester_id="user-a", action="cloud.deploy",
+                    resource_id="service-a", expires_at=EXPIRY, now=NOW,
+                )
+                self.assertEqual(pending.status, "pending")
+                approved = repo.decide(
+                    "approval-1", approver_id="user-b", decision="approved",
+                    decided_at=NOW, now=NOW,
+                )
+                self.assertEqual(approved.status, "approved")
+            with SecurityRepository(path) as reopened:
+                self.assertEqual(reopened.get_approval("approval-1").status, "approved")
+                consumed = reopened.consume(
+                    "approval-1", action="cloud.deploy", resource_id="service-a",
+                    consumed_at=NOW, now=NOW,
+                )
+                self.assertEqual(consumed.status, "consumed")
+                with self.assertRaises(ValueError):
+                    reopened.consume(
+                        "approval-1", action="cloud.deploy", resource_id="service-a",
+                        consumed_at=NOW, now=NOW,
+                    )
+
+    def test_wrong_resource_and_self_approval_are_rejected(self):
+        with SecurityRepository(":memory:") as repo:
+            repo.create_approval(
+                request_id="approval-2", requester_id="same", action="cloud.deploy",
+                resource_id="service-a", expires_at=EXPIRY, now=NOW,
+            )
+            with self.assertRaises(ValueError):
+                repo.decide("approval-2", approver_id="same", decision="approved",
+                            decided_at=NOW, now=NOW)
+            repo.decide("approval-2", approver_id="other", decision="approved",
+                        decided_at=NOW, now=NOW)
+            with self.assertRaises(ValueError):
+                repo.consume("approval-2", action="cloud.delete", resource_id="service-a",
+                             consumed_at=NOW, now=NOW)
+
+    def test_duplicate_approval_and_missing_request(self):
+        with SecurityRepository(":memory:") as repo:
+            args = dict(request_id="a", requester_id="u", action="x", resource_id="r",
+                        expires_at=EXPIRY, now=NOW)
+            repo.create_approval(**args)
+            with self.assertRaises(ValueError):
+                repo.create_approval(**args)
+            with self.assertRaises(KeyError):
+                repo.decide("missing", approver_id="b", decision="approved",
+                            decided_at=NOW, now=NOW)
+
+    def test_audit_is_durable_bounded_and_rejects_duplicate_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "audit.sqlite3"
+            with SecurityRepository(path) as repo:
+                event = repo.append_audit(
+                    event_id="event-1", timestamp=NOW, actor_id="opaque-1",
+                    action="task.create", outcome="success", reason_code="created",
+                )
+                self.assertEqual(event.event_id, "event-1")
+                with self.assertRaises(ValueError):
+                    repo.append_audit(
+                        event_id="event-1", timestamp=NOW, actor_id="opaque-1",
+                        action="task.create", outcome="success", reason_code="created",
+                    )
+            with SecurityRepository(path) as reopened:
+                self.assertEqual(reopened.list_audit()[0].event_id, "event-1")
+
+    def test_audit_limit_is_validated(self):
+        with SecurityRepository(":memory:") as repo:
+            with self.assertRaises(ValueError):
+                repo.list_audit(limit=0)
+            with self.assertRaises(ValueError):
+                repo.list_audit(limit=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
