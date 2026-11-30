@@ -26,7 +26,7 @@ class FirebaseAdminTokenVerifier:
             app = firebase_admin.get_app()
         except ValueError:
             app = firebase_admin.initialize_app(options={"projectId": configured_project})
-        actual_project = app.project_id or configured_project
+        actual_project = app.project_id
         if actual_project != configured_project:
             raise ValueError("Firebase Admin project does not match configured project")
         self._auth = auth
