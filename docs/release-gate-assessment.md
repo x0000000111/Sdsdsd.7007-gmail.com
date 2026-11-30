@@ -9,7 +9,7 @@ This document records verified evidence and blockers. It is not a certification,
 ## Repository state verified
 
 - Repository: `x0000000111/Sdsdsd.7007-gmail.com` (public).
-- Default branch: `main`. During this assessment, a release-assessment note was briefly committed to `main) by mistake, then removed in a follow-up commit. The file is retained only on the development branch. The main branch history therefore contains both commits; the current main tree does not contain the assessment file.
+- Default branch: `main`, current observed commit `823105d2ec8ca997a435e58cdd2e33677e3d5671`. A release-assessment note was briefly committed to `main` by mistake and then deleted in a follow-up commit; the current main tree does not contain that file, but its add/delete pair remains visible in history.
 - Foundation branch: `bootstrap/saada-foundation-2026-11-30`, reconciled with the then-current main ancestry by a merge commit; compare reported 131 commits ahead and 0 behind at that point.
 - Intelligence branch: `bootstrap/saada-intelligence-engine-2026-11-30`, includes the reconciled foundation ancestry; compare reported 28 commits ahead and 0 behind at that point.
 - PR #1 and PR #2 remain open, draft, and unmerged.
@@ -21,8 +21,8 @@ This document records verified evidence and blockers. It is not a certification,
 
 | Scope | Commit | Run | Result |
 |---|---|---|---|
-| Foundation PR branch | `e2f205ba0d1e1ee216960c599b9468cf40fce550` | [46473601783](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46473601783) | Success; 75 unit tests, OpenAPI and required-file checks passed |
-| Intelligence PR branch | `8c880039f8a4a2cbe08ba5aa6d74670af054dca9` | [46473633747](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46473633747) | Success; 104 unit tests, OpenAPI and required-file checks passed |
+| Foundation PR branch | `a18b030de8bef273e71f0b0b86477c761bf3ffae` | [46474141587](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46474141587) | Success; 75 unit tests, OpenAPI and required-file checks passed |
+| Intelligence PR branch | `5c0ae906e488a99a4121a501a01e09b16270ad4b` | [46474162721](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46474162721) | Success; 104 unit tests, OpenAPI and required-file checks passed |
 
 These are repository CI checks. They do not test a deployed runtime, real identity tenant, cloud IAM, production data, disaster recovery, load, or external integrations.
 
