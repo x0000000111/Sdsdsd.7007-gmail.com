@@ -12,7 +12,9 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 **Exit:** documentation reviewed; CI passes on the proposed branch.
 
 ## Phase 1 — Requirements and product scope
-- Define target users, primary workflows, and non-goals.
+- [x] Accept the integrated assistant and orchestration platform direction (ADR 0001).
+- [x] Add deterministic in-memory task lifecycle and local action-policy primitives.
+- [ ] Define target users, primary workflows, and non-goals.
 - Rank capabilities by value, risk, and effort.
 - Define acceptance criteria and data classification.
 - Select the initial application stack based on requirements.
@@ -20,6 +22,7 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 **Exit:** approved product brief and prioritized backlog.
 
 ## Phase 2 — Minimal vertical slice
+- Connect the task lifecycle to a versioned coordinator interface.
 - Implement one end-to-end capability.
 - Add unit and integration tests.
 - Add authentication and authorization appropriate to the use case.
