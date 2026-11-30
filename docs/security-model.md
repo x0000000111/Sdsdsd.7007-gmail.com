@@ -10,7 +10,7 @@
 - Approval lifecycle records enforce a distinct requester and approver, bounded expiry, action/resource binding, and one-time consumption.
 - `SecurityRepository` persists approvals transactionally in local SQLite.
 - Audit events use a fixed, bounded schema and can be appended to local SQLite.
-- SQLite triggers reject ordinary UPDATE and DELETE statements against audit rows.
+- SQLite repositories request FULL synchronous mode; recursive triggers reject ordinary UPDATE, DELETE, and replacement attempts against protected approval and audit rows.
 - The local HTTP API validates its bearer token before opening the task database, limits request bodies, requires JSON content type, rejects duplicate JSON keys and non-standard constants, validates task IDs, and returns safe response headers.
 
 ## Critical limitations
