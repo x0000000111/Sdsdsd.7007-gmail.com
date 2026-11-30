@@ -23,7 +23,7 @@ paths:
   /health:
     get:
       tags: [System]
-      summary: Liveness and readiness metadata
+      summary: Liveness metadata
       security: []
       responses:
         '200':
@@ -76,6 +76,8 @@ paths:
                       $ref: '#/components/schemas/Task'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
   /v1/tasks/{taskId}:
     parameters:
       - $ref: '#/components/parameters/TaskId'
@@ -93,6 +95,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
   /v1/tasks/{taskId}/transitions:
     parameters:
       - $ref: '#/components/parameters/TaskId'
@@ -128,6 +132,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
   /v1/plans:
     post:
       tags: [Planning]
@@ -362,6 +368,22 @@ components:
             $ref: '#/components/schemas/Error'
     Unauthorized:
       description: Authentication required or invalid
+      headers:
+        WWW-Authenticate:
+          description: Bearer authentication challenge
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowed:
+      description: Method is not supported for this route
+      headers:
+        Allow:
+          description: Supported HTTP methods
+          schema:
+            type: string
       content:
         application/json:
           schema:
