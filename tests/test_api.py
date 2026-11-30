@@ -14,8 +14,8 @@ class ApiTests(unittest.TestCase):
     def tearDown(self):
         self.app.repository.close()
 
-    def request(self, method, path, data=None, token="t" * 40):
-        raw = b"" if data is None else json.dumps(data).encode()
+    def request(self, method, path, data=None, token="t" * 40, raw_body=None):
+        raw = raw_body if raw_body is not None else (b"" if data is None else json.dumps(data).encode())
         environ = {
             "REQUEST_METHOD": method,
             "PATH_INFO": path,
@@ -92,6 +92,28 @@ class ApiTests(unittest.TestCase):
         environ["wsgi.input"] = io.BytesIO(oversized)
         b"".join(self.app(environ, start_response))
         self.assertTrue(captured["status"].startswith("400"))
+
+    def test_duplicate_json_keys_and_nonstandard_constants_are_rejected(self):
+        duplicate = self.request(
+            "POST", "/v1/tasks", raw_body=b'{"task_id":"x","title":"first","title":"second"}'
+        )
+        self.assertTrue(duplicate["status"].startswith("400"))
+        nonstandard = self.request(
+            "POST", "/v1/tasks", raw_body=b'{"task_id":"x","title":NaN}'
+        )
+        self.assertTrue(nonstandard["status"].startswith("400"))
+
+    def test_known_routes_return_method_not_allowed(self):
+        item = self.request("POST", "/v1/tasks/api-1")
+        self.assertTrue(item["status"].startswith("405"))
+        collection = self.request("PUT", "/v1/tasks")
+        self.assertTrue(collection["status"].startswith("405"))
+        transition = self.request("GET", "/v1/tasks/api-1/transitions")
+        self.assertTrue(transition["status"].startswith("405"))
+
+    def test_encoded_invalid_task_id_is_rejected(self):
+        response = self.request("GET", "/v1/tasks/a%2Fb")
+        self.assertTrue(response["status"].startswith("400"))
 
     def test_token_length_is_enforced(self):
         with self.assertRaises(ValueError):
