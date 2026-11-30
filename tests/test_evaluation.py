@@ -23,11 +23,14 @@ class EvaluationTests(unittest.TestCase):
         self.assertIn("missing_required_phrase", report.results[0].failures)
         self.assertIn("contains_forbidden_phrase", report.results[0].failures)
 
-    def test_non_success_status_fails(self):
+    def test_expected_review_status_can_pass_and_status_mismatch_fails(self):
         report = evaluate_cases((
             EvaluationCase("review", "conflicting results", "needs_review", "needs_review"),
+            EvaluationCase("wrong", "conflicting results", "completed", "needs_review"),
         ))
-        self.assertFalse(report.results[0].passed)
+        self.assertTrue(report.results[0].passed)
+        self.assertFalse(report.results[1].passed)
+        self.assertIn("status_mismatch", report.results[1].failures)
 
     def test_duplicate_case_ids_and_empty_phrase_are_rejected(self):
         case = EvaluationCase("x", "ok", "completed", "completed")
