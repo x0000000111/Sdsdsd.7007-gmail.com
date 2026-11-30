@@ -69,7 +69,8 @@ This roadmap distinguishes implemented local prototypes from production-ready co
 - [x] Add fake-engine and adapter tests; CI validates the new tests.
 - [ ] Configure a live provider only after model, privacy, data-retention, cost and credential policies are approved.
 - [x] Add a bounded evidence-reference contract and citation coverage checks.
-- [ ] Add an independent retrieval engine and semantic citation-support verification.
+- [x] Define a provider-neutral read-only retrieval adapter and validate bounded results/provenance.
+- [ ] Connect an independent retrieval provider and semantic citation-support verification.
 - [ ] Add durable workflow state, deadlines, cancellation, quotas and trace export.
 - [x] Add deterministic regression evaluation for status, required phrases and forbidden phrases.
 - [ ] Evaluate factuality, hallucination rate, citation support, privacy leakage, latency and cost on an approved benchmark set.
