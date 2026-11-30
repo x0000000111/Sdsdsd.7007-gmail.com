@@ -54,6 +54,14 @@ class SecurityRepositoryTests(unittest.TestCase):
                 repo._connection.execute(
                     "DELETE FROM approval_requests WHERE request_id = 'approval-2'"
                 )
+            with self.assertRaises(sqlite3.IntegrityError):
+                repo._connection.execute(
+                    """INSERT OR REPLACE INTO approval_requests
+                    (request_id, requester_id, action, resource_id, expires_at, status)
+                    VALUES ('approval-2', 'replacement-user', 'cloud.delete',
+                            'other-resource', ?, 'pending')""",
+                    (EXPIRY,),
+                )
             with self.assertRaises(ValueError):
                 repo.decide("approval-2", approver_id="same", decision="approved",
                             decided_at=NOW, now=NOW)
