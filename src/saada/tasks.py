@@ -71,6 +71,8 @@ def transition_task(task: Task, target: TaskState) -> Task:
     """Return a new task in target state, rejecting invalid transitions."""
     if not isinstance(task, Task):
         raise TypeError("task must be a Task")
+    if not isinstance(task.state, TaskState):
+        raise ValueError("task has an invalid current state")
     try:
         next_state = target if isinstance(target, TaskState) else TaskState(target)
     except (TypeError, ValueError) as exc:
