@@ -92,7 +92,7 @@ def decide_approval(
     approver = approver_id.strip()
     if approver == request.requester_id:
         raise ValueError("requester cannot approve their own request")
-    if decision not in {"approved", "rejected"}:
+    if not isinstance(decision, str) or decision not in {"approved", "rejected"}:
         raise ValueError("decision must be approved or rejected")
 
     current = _timestamp(now, "now")
@@ -134,5 +134,8 @@ def consume_approval(
         raise ValueError("approval request has expired")
     if consumed > current:
         raise ValueError("consumed_at cannot be in the future")
+    decided = _timestamp(request.decided_at, "decided_at")
+    if consumed < decided:
+        raise ValueError("consumed_at cannot precede the approval decision")
 
     return replace(request, status="consumed", consumed_at=consumed_at.strip())
