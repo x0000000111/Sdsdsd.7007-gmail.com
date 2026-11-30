@@ -2,33 +2,37 @@
 
 A secure, modular foundation for the SAADA project.
 
-> Status: foundation and planning stage. No cloud resources are provisioned, no deployment is active, and no external account permissions are changed by this repository.
+> Status: foundation and local planning prototype. No cloud resources are provisioned, no deployment is active, and no external account permissions are changed by this repository.
 
 ## Project principles
 
-- **Security first:** least privilege, secret isolation, explicit approvals for privileged actions.
+- **Security first:** least privilege, secret isolation, explicit human approvals for privileged actions.
 - **Verify before change:** inspect, test, and review changes before applying them.
 - **Modular architecture:** keep capabilities separated behind clear interfaces.
 - **Auditable operations:** document decisions, changes, and operational outcomes.
 - **Human control:** production deployments and cloud IAM changes require an authorized human review.
 
-## Repository layout
+## Current capabilities
 
-- `docs/architecture.md` — initial architecture and boundaries.
-- `docs/roadmap.md` — staged implementation plan.
-- `SECURITY.md` — vulnerability reporting and security rules.
-- `CONTRIBUTING.md` — contribution and review workflow.
-- `.github/workflows/ci.yml` — lightweight repository checks.
+- Dependency-free Python core.
+- Validated in-memory task lifecycle and stable priority ordering.
+- Dependency-aware task planning with cycle detection.
+- Local coordinator entry point that validates an objective and returns a plan.
+- Fail-closed local action policy.
+- In-memory approval lifecycle with distinct approver, bounded expiry, action/resource binding, and one-time consumption.
+- Minimal audit-event data contract.
+
+These are library primitives, not a deployed service. Approval and audit records are not durable, and the project does not yet authenticate users or execute external actions.
 
 ## Getting started
 
-This repository contains project documentation, a minimal dependency-free Python core library, and automated CI checks. It does not yet contain an HTTP API, database, AI agent runtime, or deployable service.
+Run the core checks with:
 
-1. Review the architecture and roadmap.
-2. Run the core checks with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
-3. Define the first user-facing capability and its acceptance criteria.
-4. Implement it in a dedicated branch with tests.
-5. Open a pull request and review the checks before merging.
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+Review `docs/architecture.md`, `docs/security-model.md`, and `docs/roadmap.md` before extending the system.
 
 ## Cloud integration
 
