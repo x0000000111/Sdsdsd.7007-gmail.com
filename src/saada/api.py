@@ -101,6 +101,7 @@ class SaadaApplication:
                 start_response,
                 HTTPStatus.UNAUTHORIZED,
                 {"error": "unauthorized", "message": "Valid bearer token required"},
+                extra_headers=(("WWW-Authenticate", "Bearer"),),
             )
 
         routes = {
