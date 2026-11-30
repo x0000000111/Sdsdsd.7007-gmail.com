@@ -36,6 +36,7 @@ class OpenAIResponsesEngineTests(unittest.TestCase):
         self.assertIn("model_confidence_not_calibrated", result.warnings)
         self.assertEqual(client.responses.calls[0]["tools"], [])
         self.assertEqual(client.responses.calls[0]["model"], "example-model")
+        self.assertFalse(client.responses.calls[0]["store"])
 
     def test_context_is_included_in_model_input(self):
         client = FakeClient()
