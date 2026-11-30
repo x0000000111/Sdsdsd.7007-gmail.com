@@ -20,8 +20,8 @@ A secure, modular foundation for an assistant and workflow-orchestration platfor
 - SQLite task repository with transactional state transitions.
 - Local WSGI API for health and authenticated task CRUD/transitions.
 - Bounded JSON parsing, duplicate-key rejection, non-standard constant rejection, safe response headers, and method validation.
-- SQLite approval lifecycle persistence with expiry, distinct requester/approver, action/resource binding, and one-time consumption.
-- SQLite audit event persistence with append-only update/delete triggers.
+- SQLite approval lifecycle persistence with expiry, distinct requester/approver, action/resource binding, one-time consumption, and FULL synchronous durability mode.
+- SQLite audit event persistence with FULL synchronous durability and append-only update/delete/replacement guards.
 
 ## Important limitations
 
