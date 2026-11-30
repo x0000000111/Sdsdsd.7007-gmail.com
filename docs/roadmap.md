@@ -60,6 +60,20 @@ This roadmap distinguishes implemented local prototypes from production-ready co
 
 **Exit:** release checklist completed with accountable owners.
 
+## Phase 6 — intelligence engine kernel
+- [x] Add a provider-neutral analysis-engine contract and capability registry.
+- [x] Add deterministic capability routing and bounded specialist fan-out.
+- [x] Validate request and response bounds; isolate provider failures.
+- [x] Detect specialist disagreement and require human review instead of selecting an arbitrary answer.
+- [x] Add an optional OpenAI Responses API adapter with tools disabled and response storage disabled.
+- [x] Add fake-engine and adapter tests; CI validates the new tests.
+- [ ] Configure a live provider only after model, privacy, data-retention, cost and credential policies are approved.
+- [ ] Add an independent retrieval engine and citation/evidence verification.
+- [ ] Add durable workflow state, deadlines, cancellation, quotas and trace export.
+- [ ] Evaluate quality, hallucination rate, disagreement, latency and cost on an approved benchmark set.
+
+**Exit:** at least two independently configured engines, grounded evidence checks, repeatable evaluations, protected secrets, operational limits and human-review controls. The current kernel and optional adapter do not meet this exit yet.
+
 ## Ongoing
 - Dependency and secret scanning.
 - Access reviews and credential rotation.
