@@ -17,6 +17,7 @@ class SecurityRepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "security.sqlite3"
             with SecurityRepository(path) as repo:
+                self.assertEqual(repo._connection.execute("PRAGMA synchronous").fetchone()[0], 2)
                 pending = repo.create_approval(
                     request_id="approval-1", requester_id="user-a", action="cloud.deploy",
                     resource_id="service-a", expires_at=EXPIRY, now=NOW,
