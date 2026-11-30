@@ -1,0 +1,3 @@
+# Optional production identity provider integration.
+# Install only when SAADA_AUTH_MODE=identity_platform is enabled.
+firebase-admin>=6.5,<8
