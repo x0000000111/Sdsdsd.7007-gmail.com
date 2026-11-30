@@ -1,6 +1,7 @@
 """Minimal audit-event contract; deliberately performs no persistence or I/O."""
 
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from typing import Any
 
 
@@ -14,6 +15,17 @@ class AuditEvent:
     action: str
     outcome: str
     reason_code: str
+
+
+def _validate_timestamp(value: str) -> None:
+    """Require an ISO-8601 timestamp with an explicit UTC offset."""
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("timestamp must be a valid ISO-8601 timestamp") from exc
+
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("timestamp must include an explicit UTC offset")
 
 
 def create_audit_event(
@@ -44,7 +56,9 @@ def create_audit_event(
         if len(value) > 200:
             raise ValueError(f"{field} exceeds 200 characters")
 
-    if outcome not in {"allowed", "denied", "success", "failure"}:
+    _validate_timestamp(timestamp.strip())
+
+    if outcome.strip() not in {"allowed", "denied", "success", "failure"}:
         raise ValueError("outcome is not a supported audit outcome")
 
     return AuditEvent(**{key: value.strip() for key, value in values.items()})
