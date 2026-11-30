@@ -32,7 +32,7 @@ Run the core checks with:
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-Review `docs/architecture.md`, `docs/security-model.md`, and `docs/roadmap.md` before extending the system.
+Review `docs/architecture.md`, `docs/security-model.md`, and `docs/roadmap.md` before extending the system.\n\n## Run the local API prototype\n\nSet a private random token of at least 32 characters and a database path, then run the development server (binds to loopback by default):\n\n```bash\nexport SAADA_API_TOKEN='replace-with-a-private-random-token-of-at-least-32-characters'\nexport SAADA_DATABASE_PATH='./saada.sqlite3'\nPYTHONPATH=src python3 -m saada.server\n```\n\nThe server exposes `GET /health` and authenticated `GET/POST /v1/tasks`, `GET /v1/tasks/{task_id}`, and `POST /v1/tasks/{task_id}/transitions`. Use `Authorization: Bearer $SAADA_API_TOKEN`. The Python standard-library WSGI server is for local development only; do not expose it directly to the internet or treat the shared token as production authentication.
 
 ## Cloud integration
 
