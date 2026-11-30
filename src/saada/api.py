@@ -206,7 +206,14 @@ class SaadaApplication:
 def create_app(database_path=None, token=None):
     """Build the local API from explicit arguments or environment settings."""
     configured_token = token if token is not None else os.environ.get("SAADA_API_TOKEN", "")
+    if not isinstance(configured_token, str) or len(configured_token) < 32:
+        raise ValueError("API token must contain at least 32 characters")
     configured_db = database_path if database_path is not None else os.environ.get(
         "SAADA_DATABASE_PATH", "saada.sqlite3"
     )
-    return SaadaApplication(TaskRepository(configured_db), configured_token)
+    repository = TaskRepository(configured_db)
+    try:
+        return SaadaApplication(repository, configured_token)
+    except Exception:
+        repository.close()
+        raise
