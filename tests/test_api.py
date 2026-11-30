@@ -106,10 +106,13 @@ class ApiTests(unittest.TestCase):
     def test_known_routes_return_method_not_allowed(self):
         item = self.request("POST", "/v1/tasks/api-1")
         self.assertTrue(item["status"].startswith("405"))
+        self.assertEqual(item["headers"]["Allow"], "GET")
         collection = self.request("PUT", "/v1/tasks")
         self.assertTrue(collection["status"].startswith("405"))
+        self.assertEqual(collection["headers"]["Allow"], "GET, POST")
         transition = self.request("GET", "/v1/tasks/api-1/transitions")
         self.assertTrue(transition["status"].startswith("405"))
+        self.assertEqual(transition["headers"]["Allow"], "POST")
 
     def test_encoded_invalid_task_id_is_rejected(self):
         response = self.request("GET", "/v1/tasks/a%2Fb")
