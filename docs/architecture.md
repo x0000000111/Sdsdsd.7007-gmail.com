@@ -35,3 +35,8 @@ The HTTP edge currently supports `GET /health`, `GET/POST /v1/tasks`, `GET /v1/t
 ## Production gates
 
 Production use requires a selected identity provider, per-user authorization, trusted identity-bound approvals, remote protected audit, managed secrets and storage, backups and recovery testing, rate limiting, observability, threat modeling, independent security review, and a staged deployment plan. A green unit-test workflow alone does not satisfy these gates.
+
+
+## Intelligence engine kernel
+
+The first SAADA Intelligence Engine (SIE) is implemented in `src/saada/engine.py`. It provides provider-neutral capability routing, deterministic engine selection, bounded request/response contracts, failure isolation, and disagreement detection. It is analysis-only and does not execute tools or external actions. No live model provider or credential is configured. See `docs/intelligence-engine.md` for the contract, research references, tests, and remaining integration gates.
