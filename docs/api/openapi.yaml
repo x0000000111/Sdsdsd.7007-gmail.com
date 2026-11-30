@@ -2,15 +2,15 @@ openapi: 3.1.0
 info:
   title: SAADA API
   version: 0.1.0
-  summary: Draft contract for the future SAADA service.
+  summary: Partial contract for the local SAADA prototype and future service.
   description: |
-    DESIGN CONTRACT ONLY. No HTTP server implements these operations yet.
+    The local prototype implements /health and the task routes under /v1/tasks. Planning and approval routes below are design-only and are not exposed by the current HTTP server.
     All write operations require authenticated identity and server-side
     authorization. Sensitive operations require a separate, valid,
     action-and-resource-bound approval. Never trust actor IDs supplied in
     request bodies. Tokens and secrets must never appear in logs.
 servers:
-  - url: https://api.example.invalid/v1
+  - url: https://api.example.invalid
     description: Placeholder only; no deployed endpoint exists.
 security:
   - bearerAuth: []
@@ -32,7 +32,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
-  /tasks:
+  /v1/tasks:
     post:
       tags: [Tasks]
       summary: Create a task
@@ -76,7 +76,7 @@ paths:
                       $ref: '#/components/schemas/Task'
         '401':
           $ref: '#/components/responses/Unauthorized'
-  /tasks/{taskId}:
+  /v1/tasks/{taskId}:
     parameters:
       - $ref: '#/components/parameters/TaskId'
     get:
@@ -93,7 +93,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /tasks/{taskId}/transitions:
+  /v1/tasks/{taskId}/transitions:
     parameters:
       - $ref: '#/components/parameters/TaskId'
     post:
@@ -128,7 +128,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /plans:
+  /v1/plans:
     post:
       tags: [Planning]
       summary: Produce a deterministic plan from supplied tasks
@@ -174,7 +174,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-  /approvals:
+  /v1/approvals:
     post:
       tags: [Approvals]
       summary: Request approval for a sensitive action
@@ -212,7 +212,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /approvals/{approvalId}/decision:
+  /v1/approvals/{approvalId}/decision:
     parameters:
       - name: approvalId
         in: path
