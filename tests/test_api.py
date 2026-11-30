@@ -69,6 +69,30 @@ class ApiTests(unittest.TestCase):
         unknown = self.request("GET", "/nope")
         self.assertTrue(unknown["status"].startswith("404"))
 
+    def test_invalid_token_is_rejected(self):
+        response = self.request("GET", "/v1/tasks", token="x" * 40)
+        self.assertTrue(response["status"].startswith("401"))
+
+    def test_json_content_type_and_body_limits_are_enforced(self):
+        raw = b'{"task_id":"bad","title":"Bad"}'
+        environ = {
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/v1/tasks",
+            "CONTENT_TYPE": "text/plain", "CONTENT_LENGTH": str(len(raw)),
+            "wsgi.input": io.BytesIO(raw), "HTTP_AUTHORIZATION": "Bearer " + "t" * 40,
+        }
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        b"".join(self.app(environ, start_response))
+        self.assertTrue(captured["status"].startswith("400"))
+
+        oversized = b"x" * (16 * 1024 + 1)
+        environ["CONTENT_TYPE"] = "application/json"
+        environ["CONTENT_LENGTH"] = str(len(oversized))
+        environ["wsgi.input"] = io.BytesIO(oversized)
+        b"".join(self.app(environ, start_response))
+        self.assertTrue(captured["status"].startswith("400"))
+
     def test_token_length_is_enforced(self):
         with self.assertRaises(ValueError):
             create_app(":memory:", "short")
