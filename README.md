@@ -30,6 +30,10 @@ This is not a production service. The default local-token mode uses one shared b
 
 The OpenAPI document includes future planning and approval routes for design purposes; those routes are not currently exposed by the HTTP server.
 
+## Intelligence engine
+
+A provider-neutral, analysis-only multi-engine orchestration kernel is available in `src/saada/engine.py`. It supports capability-based routing, bounded specialist fan-out, response validation, failure isolation, and disagreement-to-human-review behavior. It does not yet connect to a live model provider or execute tools. See `docs/intelligence-engine.md`.
+
 ## Run checks
 
 ```bash
