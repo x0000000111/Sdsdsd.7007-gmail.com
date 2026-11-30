@@ -29,9 +29,9 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 - [x] Draft a versioned OpenAPI 3.1 contract (`docs/api/openapi.yaml`); implementation and contract validation remain pending.
 - [ ] Implement one end-to-end user-facing capability.
 - [ ] Add authenticated identity and server-side authorization.
-- [ ] Add safe error handling and integration tests.
+- [x] Add bounded request parsing, safe response headers, generic server-error responses, and WSGI integration tests.\n- [ ] Add production-grade error handling, rate limiting, observability, and security tests.
 
-**Exit:** reproducible local setup and passing automated tests, with an authenticated end-to-end slice.
+**Exit:** reproducible local development setup and passing tests; production exit still requires provider-backed identity, authorization, hardened hosting, and security review.
 
 ## Phase 3 — Data and integrations
 - [x] Add a local SQLite task repository prototype with transactional state transitions.\n- [ ] Select and operate production storage only after data needs, scale, and hosting requirements are known.
