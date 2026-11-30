@@ -77,3 +77,15 @@ engine = MultiEngineOrchestrator(registry)
 ```
 
 No API key, provider account, model selection, spend limit, or live request has been configured or tested in this repository. A single model result is explicitly marked as not independently verified; register a genuinely independent second engine and require consensus where appropriate.
+
+
+## Evidence integrity and regression evaluation
+
+- `src/saada/evidence.py` defines bounded source and claim records. It checks unique identifiers, HTTPS-only reference URLs, and whether every claim has known source IDs.
+- This is **reference integrity only**. It does not fetch URLs, authenticate publishers, prove that a source supports a claim, or assess source quality. A future retrieval adapter must preserve provenance and a separate semantic verifier must check support.
+- `src/saada/evaluation.py` provides a deterministic benchmark harness for expected status, required phrases, and forbidden phrases. It is suitable for regression tests and safety-string assertions, not semantic quality scoring or model-as-judge.
+- Evaluation datasets should be reviewed, versioned, privacy-screened and representative before being used to claim quality improvements. Track factuality, citation support, refusal correctness, privacy leakage, latency and cost in a future evaluation service.
+
+## Current stage exit assessment
+
+The orchestration kernel, optional model adapter, evidence-reference contract and deterministic regression harness are implemented as local code. The following are still required before the intelligence engine can be considered operational: real provider configuration and spend limits; independent retrieval and semantic citation verification; durable multi-step orchestration; tenant-aware authorization; identity-bound approvals and a trusted execution gateway; observability and privacy controls; independent security review; and staging acceptance evidence.
