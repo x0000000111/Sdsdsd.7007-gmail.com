@@ -7,13 +7,15 @@ Use this directory to record decisions that materially affect architecture, secu
 Create files as `NNNN-short-title.md` and include:
 
 - **Status:** proposed, accepted, superseded, or rejected
-- **Date:**
-- **Context:** the problem and constraints
-- **Options considered:** including the status quo
-- **Decision:** what is selected and why
-- **Consequences:** benefits, costs, risks, and follow-up work
-- **Review trigger:** what new evidence would justify revisiting the decision
+- **Date**
+- **Context**
+- **Options considered**
+- **Decision**
+- **Consequences**
+- **Review trigger**
 
 Do not record secrets, credentials, or unnecessary personal data.
 
-No architecture decisions have been accepted yet beyond the repository's documented security and review principles.
+## Accepted decisions
+
+- [0001 — Integrated assistant and orchestration platform](0001-integrated-platform-direction.md)
