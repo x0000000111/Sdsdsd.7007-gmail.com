@@ -59,6 +59,7 @@ class OpenAIResponsesEngine:
             input="\n\n".join(sections),
             max_output_tokens=self.max_output_tokens,
             tools=[],
+            store=False,
         )
         output = getattr(response, "output_text", None)
         if not isinstance(output, str) or not output.strip():
