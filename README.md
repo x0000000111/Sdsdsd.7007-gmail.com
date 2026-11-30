@@ -19,13 +19,14 @@ A secure, modular foundation for an assistant and workflow-orchestration platfor
 - Fail-closed local action policy.
 - SQLite task repository with transactional state transitions.
 - Local WSGI API for health and authenticated task CRUD/transitions.
+- Optional Google Identity Platform/Firebase Admin ID-token verification mode with revocation checks and explicit custom-claim RBAC (integration code only; no cloud tenant configured).
 - Bounded JSON parsing, duplicate-key rejection, non-standard constant rejection, safe response headers, and method validation.
 - SQLite approval lifecycle persistence with expiry, distinct requester/approver, action/resource binding, one-time consumption, and FULL synchronous durability mode.
 - SQLite audit event persistence with FULL synchronous durability and append-only update/delete/replacement guards.
 
 ## Important limitations
 
-This is not a production service. The HTTP API uses one shared bearer token and therefore does not provide real per-user identity, RBAC, tenant isolation, or independent human approval. Approval and audit persistence are local SQLite prototypes; append-only triggers are not tamper-proof against a database administrator or compromised process. There is no remote audit sink, managed identity provider, cloud deployment, external action executor, automated backup, or disaster-recovery process.
+This is not a production service. The default local-token mode uses one shared bearer token and is for loopback development only. An optional Google Identity Platform mode now verifies provider-issued ID tokens and enforces a small explicit role allowlist, but no Identity Platform tenant, sign-in provider, custom claims, or cloud runtime has been configured. Neither mode provides tenant isolation or independent human approval. Approval and audit persistence are local SQLite prototypes; append-only triggers are not tamper-proof against a database administrator or compromised process. There is no remote audit sink, cloud deployment, external action executor, automated backup, or disaster-recovery process.
 
 The OpenAPI document includes future planning and approval routes for design purposes; those routes are not currently exposed by the HTTP server.
 
