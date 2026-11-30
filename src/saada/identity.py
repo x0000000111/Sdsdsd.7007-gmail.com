@@ -27,6 +27,7 @@ class Principal:
     issuer: str
     subject: str
     audience: str
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,7 @@ def authenticate_bearer(
         issuer=expected_issuer,
         subject=subject.strip(),
         audience=expected_audience,
+        role=claims.get("saada_role") if isinstance(claims.get("saada_role"), str) else None,
     )
 
 
