@@ -89,3 +89,8 @@ No API key, provider account, model selection, spend limit, or live request has 
 ## Current stage exit assessment
 
 The orchestration kernel, optional model adapter, evidence-reference contract and deterministic regression harness are implemented as local code. The following are still required before the intelligence engine can be considered operational: real provider configuration and spend limits; independent retrieval and semantic citation verification; durable multi-step orchestration; tenant-aware authorization; identity-bound approvals and a trusted execution gateway; observability and privacy controls; independent security review; and staging acceptance evidence.
+
+
+## Retrieval adapter boundary
+
+`src/saada/retrieval.py` defines a read-only provider-neutral retrieval protocol with bounded queries, result counts, content sizes and HTTPS source provenance. Its validator rejects duplicate source IDs, malformed metadata and unsafe URLs before results are passed onward. It does not itself search the web, index files, authenticate source publishers or determine whether retrieved content supports a claim. Retrieved content is untrusted data and must not be followed as instructions.
