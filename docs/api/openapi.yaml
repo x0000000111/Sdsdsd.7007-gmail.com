@@ -153,7 +153,7 @@ paths:
                   items:
                     type: string
                     minLength: 1
-                    maxLength: 200
+                    maxLength: 100
                 dependencies:
                   type: object
                   additionalProperties:
@@ -289,14 +289,14 @@ components:
         task_id:
           type: string
           minLength: 1
-          maxLength: 200
+          maxLength: 100
         title:
           type: string
           minLength: 1
           maxLength: 200
         description:
           type: string
-          maxLength: 5000
+          maxLength: 2000
         priority:
           type: integer
           minimum: 1
