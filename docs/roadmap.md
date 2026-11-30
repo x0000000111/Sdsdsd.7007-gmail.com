@@ -14,6 +14,7 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 ## Phase 1 — Requirements and product scope
 - [x] Accept the integrated assistant and orchestration platform direction (ADR 0001).
 - [x] Add deterministic in-memory task lifecycle and local action-policy primitives.
+- [x] Add dependency-aware planning and a policy-gated local coordinator entry point (planning only).
 - [ ] Define target users, primary workflows, and non-goals.
 - Rank capabilities by value, risk, and effort.
 - Define acceptance criteria and data classification.
