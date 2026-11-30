@@ -11,7 +11,7 @@
 - `SecurityRepository` persists approvals transactionally in local SQLite.
 - Audit events use a fixed, bounded schema and can be appended to local SQLite.
 - SQLite triggers reject ordinary UPDATE and DELETE statements against audit rows.
-- The local HTTP API limits request bodies, requires JSON content type, rejects duplicate JSON keys and non-standard constants, validates task IDs, and returns safe response headers.
+- The local HTTP API validates its bearer token before opening the task database, limits request bodies, requires JSON content type, rejects duplicate JSON keys and non-standard constants, validates task IDs, and returns safe response headers.
 
 ## Critical limitations
 
@@ -20,7 +20,7 @@
 - Approval records are not cryptographically signed. A privileged process or database administrator can modify the SQLite file or schema.
 - Audit triggers provide append-only behavior through normal SQL operations, not tamper-proof or remote immutable logging.
 - There is no managed secret store, external identity provider, rate limiting, remote audit destination, automated backup, recovery drill, production hosting, or independent security review.
-- The development WSGI server must not be exposed directly to the public internet.
+- The development WSGI server is hard-restricted to `127.0.0.1`; non-loopback bind addresses are rejected. It must still not be treated as a production server.
 
 ## Required gates before external integrations
 
