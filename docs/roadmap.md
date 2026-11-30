@@ -34,7 +34,7 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 **Exit:** reproducible local setup and passing automated tests, with an authenticated end-to-end slice.
 
 ## Phase 3 — Data and integrations
-- [ ] Select storage only after data needs are known.
+- [x] Add a local SQLite task repository prototype with transactional state transitions.\n- [ ] Select and operate production storage only after data needs, scale, and hosting requirements are known.
 - [ ] Add schema migrations, backup, restore, and retention tests.
 - [ ] Add external integrations through isolated adapters.
 - [ ] Store secrets in a managed secret store.
