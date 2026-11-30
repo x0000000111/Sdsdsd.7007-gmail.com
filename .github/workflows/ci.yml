@@ -30,6 +30,12 @@ jobs:
           python3 -m compileall -q src tests
           PYTHONPATH=src python3 -m unittest discover -s tests -v
 
+      - name: Validate OpenAPI YAML syntax and required contract sections
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; spec = YAML.load_file("docs/api/openapi.yaml"); abort "missing OpenAPI version" unless spec["openapi"] == "3.1.0"; abort "missing paths" unless spec["paths"].is_a?(Hash) && !spec["paths"].empty?; abort "missing security schemes" unless spec.dig("components", "securitySchemes", "bearerAuth"); puts "OpenAPI YAML syntax and required sections are valid."'
+
       - name: Verify required project files
         shell: bash
         run: |
