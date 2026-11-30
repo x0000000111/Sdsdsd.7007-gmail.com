@@ -20,6 +20,22 @@ from .tasks import TaskState, task_payload
 
 _MAX_BODY = 16 * 1024
 _TASK_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
+_CONTENT_LENGTH = re.compile(r"^[0-9]{1,6}$")
+
+
+def _unique_object(pairs):
+    """Reject duplicate JSON object keys instead of silently taking the last."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate_json_key")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    """Reject non-standard JSON constants such as NaN and Infinity."""
+    raise ValueError("invalid_json_constant")
 
 
 class SaadaApplication:
@@ -49,18 +65,22 @@ class SaadaApplication:
     def _read_json(environ):
         if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
             raise ValueError("content_type_must_be_application_json")
-        try:
-            length = int(environ.get("CONTENT_LENGTH") or "0")
-        except ValueError as exc:
-            raise ValueError("invalid_content_length") from exc
+        raw_length = environ.get("CONTENT_LENGTH", "")
+        if not isinstance(raw_length, str) or not _CONTENT_LENGTH.fullmatch(raw_length):
+            raise ValueError("invalid_content_length")
+        length = int(raw_length)
         if length < 1 or length > _MAX_BODY:
             raise ValueError("request_body_size_invalid")
         raw = environ["wsgi.input"].read(length)
         if len(raw) != length:
             raise ValueError("incomplete_request_body")
         try:
-            value = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            value = json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=_unique_object,
+                parse_constant=_reject_json_constant,
+            )
+        except (UnicodeDecodeError, ValueError) as exc:
             raise ValueError("invalid_json") from exc
         if not isinstance(value, dict):
             raise ValueError("json_object_required")
@@ -88,13 +108,35 @@ class SaadaApplication:
             ("GET", "/v1/tasks"): "task.read",
             ("POST", "/v1/tasks"): "task.create",
         }
-        action = routes.get((method, path))
-        match = re.fullmatch(r"/v1/tasks/([^/]+)", path) if method == "GET" else None
-        transition = re.fullmatch(r"/v1/tasks/([^/]+)/transitions", path) if method == "POST" else None
-        if match:
+        task_item = re.fullmatch(r"/v1/tasks/([^/]+)", path)
+        task_transition = re.fullmatch(r"/v1/tasks/([^/]+)/transitions", path)
+        if task_item:
+            if method != "GET":
+                return self._response(
+                    start_response, HTTPStatus.METHOD_NOT_ALLOWED,
+                    {"error": "method_not_allowed", "message": "Method not allowed"},
+                )
+            match = task_item
+            transition = None
             action = "task.read"
-        elif transition:
+        elif task_transition:
+            if method != "POST":
+                return self._response(
+                    start_response, HTTPStatus.METHOD_NOT_ALLOWED,
+                    {"error": "method_not_allowed", "message": "Method not allowed"},
+                )
+            match = None
+            transition = task_transition
             action = "task.transition"
+        else:
+            match = None
+            transition = None
+            action = routes.get((method, path))
+            if action is None and path == "/v1/tasks":
+                return self._response(
+                    start_response, HTTPStatus.METHOD_NOT_ALLOWED,
+                    {"error": "method_not_allowed", "message": "Method not allowed"},
+                )
 
         if action is None:
             return self._response(
