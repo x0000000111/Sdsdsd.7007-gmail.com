@@ -40,6 +40,22 @@ class AuditEventTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     create_audit_event(**args)
 
+    def test_timestamp_must_be_valid_and_timezone_aware(self):
+        base = {
+            "event_id": "evt-004",
+            "timestamp": "2026-11-30T00:00:00Z",
+            "actor_id": "principal-001",
+            "action": "status.read",
+            "outcome": "success",
+            "reason_code": "explicitly_allowed",
+        }
+        for timestamp in ("not-a-date", "2026-11-30T00:00:00"):
+            with self.subTest(timestamp=timestamp):
+                args = dict(base)
+                args["timestamp"] = timestamp
+                with self.assertRaises(ValueError):
+                    create_audit_event(**args)
+
     def test_unknown_outcome_is_rejected(self):
         with self.assertRaises(ValueError):
             create_audit_event(
