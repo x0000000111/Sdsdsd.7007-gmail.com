@@ -16,7 +16,13 @@ class PolicyDecision:
     reason: str
 
 
-_READ_ONLY_ACTIONS = frozenset({"status.read", "audit.append"})
+_READ_ONLY_ACTIONS = frozenset({
+    "status.read",
+    "audit.append",
+    "task.create",
+    "task.read",
+    "task.transition",
+})
 
 
 def evaluate_action(action: str) -> PolicyDecision:
