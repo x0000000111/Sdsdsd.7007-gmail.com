@@ -50,7 +50,9 @@ The development server is hard-restricted to `127.0.0.1` (non-loopback `SAADA_HO
 
 ## Cloud integration
 
-Google Cloud integration is intentionally not configured. Before any setup, confirm the exact project, billing status, required APIs, region, runtime identity, least-privilege IAM roles, budget alerts, and rollback plan. Prefer workload identity federation or short-lived credentials over service-account keys. Never commit credentials, tokens, private keys, or personal data.
+The user has selected Google Cloud project `teak-brook-516307-i6`; project access, IAM, billing, APIs and configuration have not been verified. Cloud integration remains intentionally unconfigured. The next safe step is read-only access verification, followed by a narrowly scoped GitHub Actions Workload Identity Federation design. Review billing status, required APIs, region, runtime identity, least-privilege IAM roles, budget alerts and rollback plan before making changes. Prefer workload identity federation or short-lived credentials over service-account keys. Never commit credentials, tokens, private keys or personal data.
+
+See `docs/identity-platform-setup.md` for the staged plan and explicit blockers.
 
 ## License
 
