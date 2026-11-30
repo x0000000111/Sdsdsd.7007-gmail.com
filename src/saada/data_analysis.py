@@ -247,12 +247,12 @@ def _write_report_safely(source: Path, destination: Path, rendered: str) -> None
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", newline="\\n",
+            mode="w", encoding="utf-8", newline="\n",
             dir=destination.parent, prefix=f".{destination.name}.",
             suffix=".tmp", delete=False,
         ) as stream:
             temporary_path = Path(stream.name)
-            stream.write(rendered + "\\n")
+            stream.write(rendered + "\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary_path, destination)
