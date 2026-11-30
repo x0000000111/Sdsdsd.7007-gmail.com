@@ -35,7 +35,7 @@ class ApiTests(unittest.TestCase):
     def test_health_is_public_and_reports_core_status(self):
         response = self.request("GET", "/health", token="")
         self.assertTrue(response["status"].startswith("200"))
-        self.assertEqual(response["body"]["name"], "SAADA")
+        self.assertEqual(response["body"]["status"], "ok")
 
     def test_tasks_require_authentication(self):
         response = self.request("GET", "/v1/tasks", token="")
