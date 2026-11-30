@@ -22,7 +22,7 @@ This document records verified evidence and blockers. It is not a certification,
 | Scope | Commit | Run | Result |
 |---|---|---|---|
 | Foundation PR branch | `a18b030de8bef273e71f0b0b86477c761bf3ffae` | [46474141587](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46474141587) | Success; 75 unit tests, OpenAPI and required-file checks passed |
-| Intelligence PR branch | `5c0ae906e488a99a4121a501a01e09b16270ad4b` | [46474162721](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46474162721) | Success; 104 unit tests, OpenAPI and required-file checks passed |
+| Intelligence PR branch | `9afa1db34c918355aae726bb7a95af1225002a5b` | [46474353815](https://github.com/x0000000111/Sdsdsd.7007-gmail.com/actions/runs/46474353815) | Success; 104 unit tests, OpenAPI and required-file checks passed |
 
 These are repository CI checks. They do not test a deployed runtime, real identity tenant, cloud IAM, production data, disaster recovery, load, or external integrations.
 
