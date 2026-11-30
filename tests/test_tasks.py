@@ -2,7 +2,9 @@
 
 import unittest
 
-from saada.tasks import TaskState, create_task, task_payload, transition_task
+from saada.tasks import (
+    TaskState, create_task, prioritize_tasks, task_payload, transition_task,
+)
 
 
 class TaskLifecycleTests(unittest.TestCase):
@@ -30,6 +32,31 @@ class TaskLifecycleTests(unittest.TestCase):
         task = transition_task(task, TaskState.CANCELLED)
         with self.assertRaises(ValueError):
             transition_task(task, TaskState.IN_PROGRESS)
+
+    def test_priority_orders_actionable_tasks_first_and_preserves_ties(self):
+        low = create_task(task_id="low", title="Low", priority=1)
+        high_a = create_task(task_id="high-a", title="High A", priority=5)
+        high_b = create_task(task_id="high-b", title="High B", priority=5)
+        done = transition_task(
+            create_task(task_id="done", title="Done", priority=5),
+            TaskState.IN_PROGRESS,
+        )
+        done = transition_task(done, TaskState.COMPLETED)
+        source = [low, high_a, done, high_b]
+
+        ordered = prioritize_tasks(source)
+
+        self.assertEqual(
+            [task.task_id for task in ordered],
+            ["high-a", "high-b", "low", "done"],
+        )
+        self.assertEqual(source, [low, high_a, done, high_b])
+
+    def test_prioritization_rejects_invalid_input(self):
+        with self.assertRaises(TypeError):
+            prioritize_tasks("not a task list")
+        with self.assertRaises(TypeError):
+            prioritize_tasks([object()])
 
     def test_invalid_fields_and_priority_are_rejected(self):
         for kwargs in (
