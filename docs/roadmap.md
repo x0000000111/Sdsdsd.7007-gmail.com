@@ -26,7 +26,7 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 ## Phase 2 — Minimal vertical slice
 - [x] Implement a local objective-to-task-plan coordinator entry point.
 - [x] Add unit tests for task lifecycle, planning, policy, and approval records.
-- [ ] Connect the task lifecycle to a versioned API contract.
+- [x] Draft a versioned OpenAPI 3.1 contract (`docs/api/openapi.yaml`); implementation and contract validation remain pending.
 - [ ] Implement one end-to-end user-facing capability.
 - [ ] Add authenticated identity and server-side authorization.
 - [ ] Add safe error handling and integration tests.
