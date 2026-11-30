@@ -53,3 +53,27 @@ The test suite uses fake engines only. It verifies deterministic routing, duplic
 ## Not yet implemented
 
 Live model adapters, provider credentials, vector or document retrieval, durable workflow checkpoints, authenticated approval APIs, external execution, telemetry exporters, managed storage, tenant isolation and cloud deployment. No API keys or secrets belong in source control.
+
+
+## Optional live-model adapter
+
+An optional OpenAI Responses API adapter is available at `src/saada/providers/openai_responses.py`. It accepts an explicitly constructed SDK client, model identifier, engine ID and capability set. The adapter uses no tools and sets `store=False`; the application still sends the supplied objective, input and context to the configured provider, so operators must review data handling and retention terms before enabling it. Install the official Python SDK separately (`pip install openai`) and construct the client from deployment-managed credentials. Never place an API key in source code, a commit, or a client-side application.
+
+Example wiring (not enabled by default):
+
+```python
+from openai import OpenAI
+from saada.engine import EngineRegistry, MultiEngineOrchestrator
+from saada.providers.openai_responses import OpenAIResponsesEngine
+
+registry = EngineRegistry()
+registry.register(OpenAIResponsesEngine(
+    client=OpenAI(),
+    model="your-approved-model-id",
+    engine_id="reasoning-primary",
+    capabilities=frozenset({"reasoning"}),
+))
+engine = MultiEngineOrchestrator(registry)
+```
+
+No API key, provider account, model selection, spend limit, or live request has been configured or tested in this repository. A single model result is explicitly marked as not independently verified; register a genuinely independent second engine and require consensus where appropriate.
