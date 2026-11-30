@@ -71,7 +71,8 @@ class SaadaApplication:
         path = environ.get("PATH_INFO", "/")
 
         if method == "GET" and path == "/health":
-            payload = status_payload()
+            core = status_payload()
+            payload = {"status": "ok", "version": core["version"]}
             return self._response(start_response, HTTPStatus.OK, payload)
 
         auth = environ.get("HTTP_AUTHORIZATION", "")
