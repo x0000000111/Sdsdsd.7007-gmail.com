@@ -125,6 +125,8 @@ class MultiEngineOrchestrator:
     ) -> EngineOutcome:
         if not isinstance(request, EngineRequest):
             raise TypeError("request must be an EngineRequest")
+        if not isinstance(require_consensus, bool):
+            raise ValueError("require_consensus must be a boolean")
         candidates = self._registry.candidates(request.capability, max_engines)
         if not candidates:
             raise NoEngineAvailable("no_engine_for_capability")
