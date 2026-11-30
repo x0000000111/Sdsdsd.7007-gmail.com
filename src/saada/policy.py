@@ -22,6 +22,7 @@ _LOCAL_ACTIONS = frozenset({
     "task.create",
     "task.read",
     "task.transition",
+    "task.plan",
 })
 
 
