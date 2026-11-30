@@ -18,11 +18,11 @@ The Python analysis runtime was smoke-tested successfully:
 ## 2. Data analysis tool: safer operating model
 
 The repository now includes `src/saada/data_analysis.py`, a read-only structural profiler for CSV, XLSX, and XLSM:
-- checks file existence, format, file size, and scan limits;
+- checks file existence, format, file size, scan limits, and OOXML ZIP expansion limits;
 - profiles dimensions, non-empty cells, blank rows, duplicate headers, hidden sheets, formulas, merged ranges, Excel tables, and data validations;
 - never evaluates formulas or executes macros;
-- does not alter the source file;
-- emits JSON suitable for audit and downstream validation;
+- does not alter the source file; report output is written atomically and cannot alias the input;
+- uses defusedxml where supported by openpyxl and emits JSON suitable for audit and downstream validation;
 - has unit tests for CSV, workbook profiling, formulas, and invalid inputs.
 
 It is intentionally a structural profiler, not a semantic correctness checker, malware scanner, financial auditor, or compliance certification. Formula cells are counted, not recalculated. For large or sensitive workbooks, use approved local execution and preserve data classification controls.

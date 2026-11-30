@@ -1,10 +1,11 @@
 """Tests for the safe read-only data analysis utilities."""
 import csv
+import zipfile
 import tempfile
 import unittest
 from pathlib import Path
 
-from saada.data_analysis import AnalysisError, analyze_file
+from saada.data_analysis import AnalysisError, analyze_file, main
 
 
 class DataAnalysisTests(unittest.TestCase):
@@ -38,11 +39,35 @@ class DataAnalysisTests(unittest.TestCase):
         sheet.append([1, 4, "=B2*2"])
         workbook.save(path)
         result = analyze_file(path)
-        self.assertTrue(result["read_only"])
+        self.assertTrue(result["source_unchanged"])
+        self.assertEqual(result["workbook_read_mode"], "normal_metadata_scan")
         self.assertFalse(result["formula_evaluation"])
         self.assertEqual(result["sheet_count"], 1)
         self.assertEqual(result["formula_cells"], 1)
         self.assertIn("formulas_not_evaluated", result["sheets"][0]["warnings"])
+
+
+    def test_output_cannot_overwrite_input(self):
+        path = self.root / "source.csv"
+        original = "id,value\n1,secret\n"
+        path.write_text(original, encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            main([str(path), "--output", str(path)])
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_rejects_suspicious_zip_expansion(self):
+        path = self.root / "suspicious.xlsx"
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", "A" * (2 * 1024 * 1024))
+            archive.writestr("xl/workbook.xml", "<workbook/>")
+        with self.assertRaises(AnalysisError):
+            analyze_file(path)
+
+    def test_rejects_malformed_excel_container(self):
+        path = self.root / "malformed.xlsx"
+        path.write_bytes(b"not a zip archive")
+        with self.assertRaises(AnalysisError):
+            analyze_file(path)
 
     def test_rejects_unsupported_extension(self):
         path = self.root / "bad.txt"

@@ -9,11 +9,18 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-from pathlib import Path
+import os
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_SCANNED_CELLS = 500_000
+MAX_ZIP_ENTRIES = 10_000
+MAX_UNCOMPRESSED_BYTES = 250 * 1024 * 1024
+MAX_ZIP_ENTRY_BYTES = 100 * 1024 * 1024
+MAX_COMPRESSION_RATIO = 1_000
 
 
 class AnalysisError(ValueError):
@@ -63,7 +70,7 @@ def analyze_csv(path: str | Path) -> dict[str, Any]:
     return {
         "file": file_path.name,
         "format": "csv",
-        "read_only": True,
+        "source_unchanged": True,
         "rows_including_header": rows,
         "data_rows": data_rows,
         "columns": width,
@@ -77,14 +84,49 @@ def analyze_csv(path: str | Path) -> dict[str, Any]:
     }
 
 
+def _check_excel_archive(path: Path) -> None:
+    """Reject malformed or suspiciously expansive OOXML ZIP containers."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            entries = archive.infolist()
+            if len(entries) > MAX_ZIP_ENTRIES:
+                raise AnalysisError("Workbook contains too many ZIP entries.")
+            total_uncompressed = 0
+            names = set()
+            for entry in entries:
+                member = PurePosixPath(entry.filename)
+                if member.is_absolute() or ".." in member.parts:
+                    raise AnalysisError("Workbook contains an unsafe ZIP member path.")
+                if entry.flag_bits & 0x1:
+                    raise AnalysisError("Encrypted workbook ZIP entries are not supported.")
+                if entry.file_size > MAX_ZIP_ENTRY_BYTES:
+                    raise AnalysisError("Workbook contains an oversized ZIP entry.")
+                total_uncompressed += entry.file_size
+                if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
+                    raise AnalysisError("Workbook expands beyond the safe archive-size limit.")
+                if entry.file_size / max(entry.compress_size, 1) > MAX_COMPRESSION_RATIO:
+                    raise AnalysisError("Workbook contains a suspicious compression ratio.")
+                if entry.filename in names:
+                    raise AnalysisError("Workbook contains duplicate ZIP member names.")
+                names.add(entry.filename)
+            if not {"[Content_Types].xml", "xl/workbook.xml"}.issubset(names):
+                raise AnalysisError("File is not a valid OOXML workbook container.")
+    except AnalysisError:
+        raise
+    except (zipfile.BadZipFile, OSError, RuntimeError) as exc:
+        raise AnalysisError("Workbook ZIP container is malformed or unreadable.") from exc
+
+
 def analyze_workbook(path: str | Path) -> dict[str, Any]:
     file_path = _check_file(path)
+    _check_excel_archive(file_path)
     try:
+        import defusedxml  # noqa: F401 - enables hardened XML parsing in openpyxl
         import openpyxl
     except ImportError as exc:
-        raise AnalysisError("Excel analysis requires the optional openpyxl package.") from exc
+        raise AnalysisError("Excel analysis requires openpyxl and defusedxml.") from exc
 
-    keep_vba = file_path.suffix.lower() == ".xlsm"
+    keep_vba = False
     try:
         workbook = openpyxl.load_workbook(
             file_path, read_only=False, data_only=False, keep_vba=keep_vba,
@@ -164,7 +206,8 @@ def analyze_workbook(path: str | Path) -> dict[str, Any]:
     return {
         "file": file_path.name,
         "format": file_path.suffix.lower().lstrip("."),
-        "read_only": True,
+        "source_unchanged": True,
+        "workbook_read_mode": "normal_metadata_scan",
         "macro_execution": False,
         "formula_evaluation": False,
         "sheet_count": len(sheets),
@@ -187,6 +230,42 @@ def analyze_file(path: str | Path) -> dict[str, Any]:
     return analyze_workbook(file_path)
 
 
+
+def _paths_alias(source: Path, destination: Path) -> bool:
+    """Detect identical paths, symlinks and existing hard-link aliases."""
+    if source.resolve() == destination.resolve():
+        return True
+    try:
+        return destination.exists() and os.path.samefile(source, destination)
+    except OSError:
+        return False
+
+
+def _write_report_safely(source: Path, destination: Path, rendered: str) -> None:
+    if _paths_alias(source, destination):
+        raise AnalysisError("Output path must be different from the input file.")
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n",
+            dir=destination.parent, prefix=f".{destination.name}.",
+            suffix=".tmp", delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(rendered + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, destination)
+    except OSError as exc:
+        raise AnalysisError("Could not write the JSON report safely.") from exc
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only CSV/XLSX/XLSM structural profiler")
     parser.add_argument("file", help="Path to a CSV, XLSX, or XLSM file")
@@ -198,7 +277,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(exc))
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
-        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+        try:
+            _write_report_safely(Path(args.file), Path(args.output), rendered)
+        except AnalysisError as exc:
+            parser.error(str(exc))
     else:
         print(rendered)
     return 0
