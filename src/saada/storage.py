@@ -10,7 +10,7 @@ import sqlite3
 from pathlib import Path
 from threading import RLock
 
-from .tasks import Task, TaskState, create_task, transition_task, task_payload
+from .tasks import Task, TaskState, create_task, transition_task
 
 
 class TaskRepository:
