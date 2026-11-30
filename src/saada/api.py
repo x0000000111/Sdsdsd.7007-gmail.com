@@ -119,12 +119,12 @@ class SaadaApplication:
         else:
             scheme, _, supplied = auth.partition(" ")
             if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, self._token):
-            return self._response(
-                start_response,
-                HTTPStatus.UNAUTHORIZED,
-                {"error": "unauthorized", "message": "Valid bearer token required"},
-                extra_headers=(("WWW-Authenticate", "Bearer"),),
-            )
+                return self._response(
+                    start_response,
+                    HTTPStatus.UNAUTHORIZED,
+                    {"error": "unauthorized", "message": "Valid bearer token required"},
+                    extra_headers=(("WWW-Authenticate", "Bearer"),),
+                )
 
         routes = {
             ("GET", "/v1/tasks"): "task.read",
