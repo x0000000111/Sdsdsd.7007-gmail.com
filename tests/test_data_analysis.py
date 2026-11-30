@@ -55,6 +55,40 @@ class DataAnalysisTests(unittest.TestCase):
             main([str(path), "--output", str(path)])
         self.assertEqual(path.read_text(encoding="utf-8"), original)
 
+    def test_output_cannot_overwrite_hard_link_alias(self):
+        path = self.root / "source.csv"
+        alias = self.root / "hardlink.csv"
+        original = "id,value\n1,secret\n"
+        path.write_text(original, encoding="utf-8")
+        alias.hardlink_to(path)
+        with self.assertRaises(SystemExit):
+            main([str(path), "--output", str(alias)])
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+        self.assertEqual(alias.read_text(encoding="utf-8"), original)
+
+    def test_output_cannot_overwrite_symlink_alias(self):
+        path = self.root / "source.csv"
+        alias = self.root / "symlink.csv"
+        original = "id,value\n1,secret\n"
+        path.write_text(original, encoding="utf-8")
+        try:
+            alias.symlink_to(path)
+        except OSError:
+            self.skipTest("symlinks are unavailable on this platform")
+        with self.assertRaises(SystemExit):
+            main([str(path), "--output", str(alias)])
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_rejects_platform_specific_unsafe_zip_paths(self):
+        for index, unsafe_name in enumerate(("C:/outside.xml", "xl\\\\outside.xml")):
+            path = self.root / f"unsafe-{index}.xlsx"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("[Content_Types].xml", "<Types/>")
+                archive.writestr("xl/workbook.xml", "<workbook/>")
+                archive.writestr(unsafe_name, "payload")
+            with self.assertRaises(AnalysisError):
+                analyze_file(path)
+
     def test_rejects_suspicious_zip_expansion(self):
         path = self.root / "suspicious.xlsx"
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
