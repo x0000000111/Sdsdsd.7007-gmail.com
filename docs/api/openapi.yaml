@@ -1,0 +1,410 @@
+openapi: 3.1.0
+info:
+  title: SAADA API
+  version: 0.1.0
+  summary: Partial contract for the local SAADA prototype and future service.
+  description: |
+    The local prototype implements /health and the task routes under /v1/tasks. Planning and approval routes below are design-only and are not exposed by the current HTTP server.
+    All write operations require authenticated identity and server-side
+    authorization. Sensitive operations require a separate, valid,
+    action-and-resource-bound approval. Never trust actor IDs supplied in
+    request bodies. Tokens and secrets must never appear in logs.
+servers:
+  - url: https://api.example.invalid
+    description: Placeholder only; no deployed endpoint exists.
+security:
+  - bearerAuth: []
+tags:
+  - name: System
+  - name: Tasks
+  - name: Planning
+  - name: Approvals
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness metadata
+      security: []
+      responses:
+        '200':
+          description: Service health response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /v1/tasks:
+    post:
+      tags: [Tasks]
+      summary: Create a task
+      description: Requires an authenticated principal with task:create permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    get:
+      tags: [Tasks]
+      summary: List tasks visible to the authenticated principal
+      responses:
+        '200':
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /v1/tasks/{taskId}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [Tasks]
+      summary: Read one task
+      responses:
+        '200':
+          description: Task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /v1/tasks/{taskId}/transitions:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    post:
+      tags: [Tasks]
+      summary: Request a valid task-state transition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state]
+              properties:
+                state:
+                  type: string
+                  enum: [in_progress, blocked, completed, cancelled]
+      responses:
+        '200':
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /v1/plans:
+    post:
+      tags: [Planning]
+      summary: Produce a deterministic plan from supplied tasks
+      description: Planning only; this endpoint never executes tasks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [objective, task_ids]
+              properties:
+                objective:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                task_ids:
+                  type: array
+                  maxItems: 500
+                  uniqueItems: true
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                dependencies:
+                  type: object
+                  additionalProperties:
+                    type: array
+                    uniqueItems: true
+                    items:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+      responses:
+        '200':
+          description: Plan generated without executing work
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/approvals:
+    post:
+      tags: [Approvals]
+      summary: Request approval for a sensitive action
+      description: Requester identity is derived from the authenticated session, never from the body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, resource_id, expires_at]
+              properties:
+                action:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                resource_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                expires_at:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Pending approval created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/approvals/{approvalId}/decision:
+    parameters:
+      - name: approvalId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+    post:
+      tags: [Approvals]
+      summary: Approve or reject a pending request
+      description: |
+        The server derives approver identity from the authenticated session.
+        The requester cannot approve their own request. Decisions are one-time
+        and must be recorded durably before any associated action is attempted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved, rejected]
+      responses:
+        '200':
+          description: Decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [task_id, title]
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          maxLength: 100
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskCreate'
+        - type: object
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [pending, in_progress, blocked, completed, cancelled]
+    Plan:
+      type: object
+      additionalProperties: false
+      required: [ready, waiting, blocked]
+      properties:
+        ready:
+          type: array
+          items:
+            type: string
+        waiting:
+          type: array
+          items:
+            type: string
+        blocked:
+          type: array
+          items:
+            type: string
+    Approval:
+      type: object
+      additionalProperties: false
+      required: [request_id, action, resource_id, status, expires_at]
+      properties:
+        request_id:
+          type: string
+        action:
+          type: string
+        resource_id:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected, consumed, expired]
+        expires_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Authentication required or invalid
+      headers:
+        WWW-Authenticate:
+          description: Bearer authentication challenge
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowed:
+      description: Method is not supported for this route
+      headers:
+        Allow:
+          description: Supported HTTP methods
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated principal lacks permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found or not visible to the principal
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: State conflict or invalid transition
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
