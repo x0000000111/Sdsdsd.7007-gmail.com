@@ -95,7 +95,13 @@ def _check_excel_archive(path: Path) -> None:
             names = set()
             for entry in entries:
                 member = PurePosixPath(entry.filename)
-                if member.is_absolute() or ".." in member.parts:
+                drive_qualified = bool(member.parts and len(member.parts[0]) >= 2 and member.parts[0][1] == ":")
+                if (
+                    member.is_absolute()
+                    or ".." in member.parts
+                    or "\\" in entry.filename
+                    or drive_qualified
+                ):
                     raise AnalysisError("Workbook contains an unsafe ZIP member path.")
                 if entry.flag_bits & 0x1:
                     raise AnalysisError("Encrypted workbook ZIP entries are not supported.")
