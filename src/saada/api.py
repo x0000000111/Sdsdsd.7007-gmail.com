@@ -14,6 +14,8 @@ from http import HTTPStatus
 from urllib.parse import unquote
 
 from .core import status_payload
+from .identity import TokenVerificationError, authenticate_bearer, authorize
+from .firebase_identity import FirebaseAdminTokenVerifier
 from .policy import evaluate_action
 from .storage import TaskRepository
 from .tasks import TaskState, task_payload
@@ -41,11 +43,15 @@ def _reject_json_constant(value):
 class SaadaApplication:
     """WSGI application exposing health and authenticated task endpoints."""
 
-    def __init__(self, repository: TaskRepository, token: str) -> None:
-        if not isinstance(token, str) or len(token) < 32:
-            raise ValueError("API token must contain at least 32 characters")
+    def __init__(self, repository: TaskRepository, token: str | None = None, identity_verifier=None, identity_project_id=None) -> None:
+        if identity_verifier is None and (not isinstance(token, str) or len(token) < 32):
+            raise ValueError("API token must contain at least 32 characters in local-token mode")
+        if identity_verifier is not None and token is not None:
+            raise ValueError("Choose either Identity Platform or local-token mode, not both")
         self.repository = repository
         self._token = token
+        self._identity_verifier = identity_verifier
+        self._identity_project_id = identity_project_id
 
     @staticmethod
     def _response(start_response, status, payload, extra_headers=()):
@@ -95,8 +101,24 @@ class SaadaApplication:
             return self._response(start_response, HTTPStatus.OK, payload)
 
         auth = environ.get("HTTP_AUTHORIZATION", "")
-        scheme, _, supplied = auth.partition(" ")
-        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, self._token):
+        principal = None
+        if self._identity_verifier is not None:
+            try:
+                principal = authenticate_bearer(
+                    auth,
+                    verifier=self._identity_verifier,
+                    expected_issuer=f"https://securetoken.google.com/{self._identity_project_id}",
+                    expected_audience=self._identity_project_id,
+                )
+            except (TokenVerificationError, ValueError):
+                return self._response(
+                    start_response, HTTPStatus.UNAUTHORIZED,
+                    {"error": "unauthorized", "message": "Valid identity credential required"},
+                    extra_headers=(("WWW-Authenticate", "Bearer"),),
+                )
+        else:
+            scheme, _, supplied = auth.partition(" ")
+            if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, self._token):
             return self._response(
                 start_response,
                 HTTPStatus.UNAUTHORIZED,
@@ -146,7 +168,10 @@ class SaadaApplication:
                 start_response, HTTPStatus.NOT_FOUND,
                 {"error": "not_found", "message": "Route not found"},
             )
-        decision = evaluate_action(action)
+        if principal is not None:
+            decision = authorize(principal, role=principal.role, action=action)
+        else:
+            decision = evaluate_action(action)
         if not decision.allowed:
             return self._response(
                 start_response, HTTPStatus.FORBIDDEN,
@@ -203,17 +228,35 @@ class SaadaApplication:
             {"error": "not_found", "message": "Route not found"})
 
 
-def create_app(database_path=None, token=None):
-    """Build the local API from explicit arguments or environment settings."""
-    configured_token = token if token is not None else os.environ.get("SAADA_API_TOKEN", "")
-    if not isinstance(configured_token, str) or len(configured_token) < 32:
-        raise ValueError("API token must contain at least 32 characters")
+def create_app(database_path=None, token=None, identity_verifier=None, identity_project_id=None):
+    """Build the API in explicit local-token or Identity Platform mode.
+
+    Identity Platform mode is opt-in and never falls back to the shared token.
+    """
+    auth_mode = os.environ.get("SAADA_AUTH_MODE", "local_token")
+    if auth_mode not in {"local_token", "identity_platform"}:
+        raise ValueError("SAADA_AUTH_MODE must be local_token or identity_platform")
+    if auth_mode == "identity_platform":
+        if token is not None:
+            raise ValueError("Do not supply SAADA_API_TOKEN in Identity Platform mode")
+        configured_project = identity_project_id or os.environ.get("GOOGLE_CLOUD_PROJECT")
+        if not configured_project:
+            raise ValueError("GOOGLE_CLOUD_PROJECT is required for Identity Platform mode")
+        verifier = identity_verifier or FirebaseAdminTokenVerifier(configured_project)
+        configured_token = None
+    else:
+        if identity_verifier is not None:
+            raise ValueError("Identity verifier requires SAADA_AUTH_MODE=identity_platform")
+        configured_project = None
+        configured_token = token if token is not None else os.environ.get("SAADA_API_TOKEN", "")
+        if not isinstance(configured_token, str) or len(configured_token) < 32:
+            raise ValueError("API token must contain at least 32 characters")
     configured_db = database_path if database_path is not None else os.environ.get(
         "SAADA_DATABASE_PATH", "saada.sqlite3"
     )
     repository = TaskRepository(configured_db)
     try:
-        return SaadaApplication(repository, configured_token)
+        return SaadaApplication(repository, configured_token, verifier if auth_mode == "identity_platform" else None, configured_project)
     except Exception:
         repository.close()
         raise
