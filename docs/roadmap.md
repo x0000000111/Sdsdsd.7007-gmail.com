@@ -15,43 +15,46 @@ This roadmap is staged so that each phase has measurable exit criteria. Later ph
 - [x] Accept the integrated assistant and orchestration platform direction (ADR 0001).
 - [x] Add deterministic in-memory task lifecycle and local action-policy primitives.
 - [x] Add dependency-aware planning and a policy-gated local coordinator entry point (planning only).
+- [x] Add bounded, one-time, in-memory approval lifecycle primitives.
 - [ ] Define target users, primary workflows, and non-goals.
-- Rank capabilities by value, risk, and effort.
-- Define acceptance criteria and data classification.
-- Select the initial application stack based on requirements.
+- [ ] Rank capabilities by value, risk, and effort.
+- [ ] Define acceptance criteria and data classification.
+- [ ] Select the initial application stack based on requirements.
 
 **Exit:** approved product brief and prioritized backlog.
 
 ## Phase 2 — Minimal vertical slice
-- Connect the task lifecycle to a versioned coordinator interface.
-- Implement one end-to-end capability.
-- Add unit and integration tests.
-- Add authentication and authorization appropriate to the use case.
-- Add input validation and safe error handling.
+- [x] Implement a local objective-to-task-plan coordinator entry point.
+- [x] Add unit tests for task lifecycle, planning, policy, and approval records.
+- [ ] Connect the task lifecycle to a versioned API contract.
+- [ ] Implement one end-to-end user-facing capability.
+- [ ] Add authenticated identity and server-side authorization.
+- [ ] Add safe error handling and integration tests.
 
-**Exit:** reproducible local setup and passing automated tests.
+**Exit:** reproducible local setup and passing automated tests, with an authenticated end-to-end slice.
 
 ## Phase 3 — Data and integrations
-- Select storage only after data needs are known.
-- Add schema migrations, backup, restore, and retention tests.
-- Add external integrations through isolated adapters.
-- Store secrets in a managed secret store.
+- [ ] Select storage only after data needs are known.
+- [ ] Add schema migrations, backup, restore, and retention tests.
+- [ ] Add external integrations through isolated adapters.
+- [ ] Store secrets in a managed secret store.
+- [ ] Add durable, tamper-resistant approval and audit storage.
 
 **Exit:** documented data lifecycle and tested integration failure modes.
 
 ## Phase 4 — Cloud readiness
-- Confirm project, APIs, billing, region, identity, and minimum IAM.
-- Add infrastructure as code and environment separation.
-- Configure budget alerts, logs, metrics, and health checks.
-- Test rollback and recovery in a non-production environment.
+- [ ] Confirm project, APIs, billing, region, identity, and minimum IAM.
+- [ ] Add infrastructure as code and environment separation.
+- [ ] Configure budget alerts, logs, metrics, and health checks.
+- [ ] Test rollback and recovery in a non-production environment.
 
 **Exit:** reviewed deployment plan and successful staging verification.
 
 ## Phase 5 — Controlled release
-- Require pull-request review and green CI.
-- Deploy to staging before production.
-- Use gradual rollout where supported.
-- Monitor service health and maintain a rollback path.
+- [ ] Require pull-request review and green CI.
+- [ ] Deploy to staging before production.
+- [ ] Use gradual rollout where supported.
+- [ ] Monitor service health and maintain a rollback path.
 
 **Exit:** release checklist completed and operational ownership assigned.
 
