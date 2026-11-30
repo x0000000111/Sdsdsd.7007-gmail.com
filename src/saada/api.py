@@ -48,17 +48,16 @@ class SaadaApplication:
         self._token = token
 
     @staticmethod
-    def _response(start_response, status, payload):
+    def _response(start_response, status, payload, extra_headers=()):
         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        start_response(
-            f"{status.value} {status.phrase}",
-            [
-                ("Content-Type", "application/json; charset=utf-8"),
-                ("Content-Length", str(len(body))),
-                ("Cache-Control", "no-store"),
-                ("X-Content-Type-Options", "nosniff"),
-            ],
-        )
+        headers = [
+            ("Content-Type", "application/json; charset=utf-8"),
+            ("Content-Length", str(len(body))),
+            ("Cache-Control", "no-store"),
+            ("X-Content-Type-Options", "nosniff"),
+        ]
+        headers.extend(extra_headers)
+        start_response(f"{status.value} {status.phrase}", headers)
         return [body]
 
     @staticmethod
@@ -115,6 +114,7 @@ class SaadaApplication:
                 return self._response(
                     start_response, HTTPStatus.METHOD_NOT_ALLOWED,
                     {"error": "method_not_allowed", "message": "Method not allowed"},
+                    extra_headers=(("Allow", "GET"),),
                 )
             match = task_item
             transition = None
@@ -124,6 +124,7 @@ class SaadaApplication:
                 return self._response(
                     start_response, HTTPStatus.METHOD_NOT_ALLOWED,
                     {"error": "method_not_allowed", "message": "Method not allowed"},
+                    extra_headers=(("Allow", "POST"),),
                 )
             match = None
             transition = task_transition
@@ -136,6 +137,7 @@ class SaadaApplication:
                 return self._response(
                     start_response, HTTPStatus.METHOD_NOT_ALLOWED,
                     {"error": "method_not_allowed", "message": "Method not allowed"},
+                    extra_headers=(("Allow", "GET, POST"),),
                 )
 
         if action is None:
