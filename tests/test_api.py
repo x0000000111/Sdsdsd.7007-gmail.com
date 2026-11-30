@@ -119,6 +119,10 @@ class ApiTests(unittest.TestCase):
         response = self.request("GET", "/v1/tasks/a%2Fb")
         self.assertTrue(response["status"].startswith("400"))
 
+    def test_token_is_validated_before_database_is_opened(self):
+        with self.assertRaisesRegex(ValueError, "API token"):
+            create_app("/path/that/should/not/be/opened/saada.sqlite3", "short")
+
     def test_token_length_is_enforced(self):
         with self.assertRaises(ValueError):
             create_app(":memory:", "short")
