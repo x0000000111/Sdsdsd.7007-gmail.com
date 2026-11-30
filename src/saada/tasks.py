@@ -97,3 +97,31 @@ def task_payload(task: Task) -> dict[str, Any]:
     payload = asdict(task)
     payload["state"] = task.state.value
     return payload
+
+
+def prioritize_tasks(tasks: list[Task]) -> list[Task]:
+    """Order actionable tasks first, highest priority first, preserving ties.
+
+    Completed and cancelled tasks are placed after actionable tasks. The
+    function does not mutate the caller's list or alter task records.
+    """
+    if not isinstance(tasks, list):
+        raise TypeError("tasks must be a list")
+    for task in tasks:
+        if not isinstance(task, Task):
+            raise TypeError("every item must be a Task")
+        if not isinstance(task.state, TaskState):
+            raise ValueError("every task must have a valid state")
+        if isinstance(task.priority, bool) or not isinstance(task.priority, int):
+            raise ValueError("every task must have an integer priority")
+        if task.priority not in range(1, 6):
+            raise ValueError("every task priority must be from 1 to 5")
+
+    terminal_states = {TaskState.COMPLETED, TaskState.CANCELLED}
+    return sorted(
+        tasks,
+        key=lambda task: (
+            task.state in terminal_states,
+            -task.priority,
+        ),
+    )
