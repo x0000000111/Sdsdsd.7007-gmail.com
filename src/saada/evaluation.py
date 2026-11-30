@@ -50,12 +50,15 @@ def evaluate_cases(cases: Iterable[EvaluationCase]) -> EvaluationReport:
         seen.add(case.case_id)
         if not isinstance(case.output, str) or len(case.output) > 20000:
             raise ValueError("output must be a string of at most 20000 characters")
-        if not isinstance(case.expected_status, str) or not case.expected_status:
-            raise ValueError("expected_status must be non-empty")
+        if (not isinstance(case.expected_status, str) or not case.expected_status
+                or not isinstance(case.actual_status, str) or not case.actual_status):
+            raise ValueError("actual_status and expected_status must be non-empty")
         if not isinstance(case.required_phrases, tuple) or not isinstance(case.forbidden_phrases, tuple):
             raise ValueError("phrase expectations must be tuples")
         if len(case.required_phrases) > 50 or len(case.forbidden_phrases) > 50:
             raise ValueError("too many phrase expectations")
+        if any(not isinstance(item, str) or not item for item in case.required_phrases + case.forbidden_phrases):
+            raise ValueError("phrases must be non-empty strings")
         normalized = case.output.casefold()
         failures: list[str] = []
         if case.actual_status != case.expected_status:
