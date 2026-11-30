@@ -1,5 +1,6 @@
 """Tests for durable local approval and audit persistence."""
 
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -74,7 +75,7 @@ class SecurityRepositoryTests(unittest.TestCase):
                     action="task.create", outcome="success", reason_code="created",
                 )
                 self.assertEqual(event.event_id, "event-1")
-                with self.assertRaises(Exception):
+                with self.assertRaises(sqlite3.IntegrityError):
                     repo._connection.execute(
                         "UPDATE audit_events SET outcome = 'failure' WHERE event_id = 'event-1'"
                     )
