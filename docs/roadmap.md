@@ -68,9 +68,11 @@ This roadmap distinguishes implemented local prototypes from production-ready co
 - [x] Add an optional OpenAI Responses API adapter with tools disabled and response storage disabled.
 - [x] Add fake-engine and adapter tests; CI validates the new tests.
 - [ ] Configure a live provider only after model, privacy, data-retention, cost and credential policies are approved.
-- [ ] Add an independent retrieval engine and citation/evidence verification.
+- [x] Add a bounded evidence-reference contract and citation coverage checks.
+- [ ] Add an independent retrieval engine and semantic citation-support verification.
 - [ ] Add durable workflow state, deadlines, cancellation, quotas and trace export.
-- [ ] Evaluate quality, hallucination rate, disagreement, latency and cost on an approved benchmark set.
+- [x] Add deterministic regression evaluation for status, required phrases and forbidden phrases.
+- [ ] Evaluate factuality, hallucination rate, citation support, privacy leakage, latency and cost on an approved benchmark set.
 
 **Exit:** at least two independently configured engines, grounded evidence checks, repeatable evaluations, protected secrets, operational limits and human-review controls. The current kernel and optional adapter do not meet this exit yet.
 
