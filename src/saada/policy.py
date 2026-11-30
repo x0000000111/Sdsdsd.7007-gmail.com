@@ -35,7 +35,7 @@ def evaluate_action(action: str) -> PolicyDecision:
     if not normalized:
         return PolicyDecision(False, "", "invalid_action")
 
-    if normalized in _READ_ONLY_ACTIONS:
+    if normalized in _LOCAL_ACTIONS:
         return PolicyDecision(True, normalized, "explicitly_allowed")
 
     return PolicyDecision(False, normalized, "not_allowlisted")
