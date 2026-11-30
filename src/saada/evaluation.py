@@ -12,6 +12,7 @@ from typing import Iterable
 class EvaluationCase:
     case_id: str
     output: str
+    actual_status: str
     expected_status: str
     required_phrases: tuple[str, ...] = ()
     forbidden_phrases: tuple[str, ...] = ()
@@ -57,8 +58,8 @@ def evaluate_cases(cases: Iterable[EvaluationCase]) -> EvaluationReport:
             raise ValueError("too many phrase expectations")
         normalized = case.output.casefold()
         failures: list[str] = []
-        if case.expected_status != "completed":
-            failures.append("expected_non_success_status")
+        if case.actual_status != case.expected_status:
+            failures.append("status_mismatch")
         for phrase in case.required_phrases:
             if not isinstance(phrase, str) or not phrase or phrase.casefold() not in normalized:
                 failures.append("missing_required_phrase")
