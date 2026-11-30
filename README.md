@@ -45,7 +45,7 @@ export SAADA_DATABASE_PATH='./saada.sqlite3'
 PYTHONPATH=src python3 -m saada.server
 ```
 
-The server binds to loopback by default and exposes `GET /health`, authenticated `GET/POST /v1/tasks`, `GET /v1/tasks/{task_id}`, and `POST /v1/tasks/{task_id}/transitions`. Send the token using `Authorization: Bearer $SAADA_API_TOKEN`. The Python standard-library WSGI server is for local development only; do not expose it directly to the internet or treat the shared token as production authentication.
+The development server is hard-restricted to `127.0.0.1` (non-loopback `SAADA_HOST` values are rejected) and exposes `GET /health`, authenticated `GET/POST /v1/tasks`, `GET /v1/tasks/{task_id}`, and `POST /v1/tasks/{task_id}/transitions`. Send the token using `Authorization: Bearer $SAADA_API_TOKEN`. The Python standard-library WSGI server is for local development only; do not expose it directly to the internet or treat the shared token as production authentication.
 
 ## Cloud integration
 
