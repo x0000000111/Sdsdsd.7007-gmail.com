@@ -58,6 +58,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
     get:
       tags: [Tasks]
       summary: List tasks visible to the authenticated principal
