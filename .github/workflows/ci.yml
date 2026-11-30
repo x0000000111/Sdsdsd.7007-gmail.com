@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: repository-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   repository-checks:
     name: Repository integrity
@@ -17,7 +21,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Verify required project files
         shell: bash
@@ -28,4 +32,5 @@ jobs:
           test -s CONTRIBUTING.md
           test -s docs/architecture.md
           test -s docs/roadmap.md
+          test -s docs/decisions/README.md
           echo "Required SAADA foundation files are present."
