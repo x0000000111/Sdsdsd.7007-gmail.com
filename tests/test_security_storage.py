@@ -91,6 +91,13 @@ class SecurityRepositoryTests(unittest.TestCase):
                     repo._connection.execute(
                         "DELETE FROM audit_events WHERE event_id = 'event-1'"
                     )
+                with self.assertRaises(sqlite3.IntegrityError):
+                    repo._connection.execute(
+                        """INSERT OR REPLACE INTO audit_events
+                        (event_id, timestamp, actor_id, action, outcome, reason_code)
+                        VALUES ('event-1', ?, ?, ?, ?, ?)""",
+                        (NOW, "opaque-2", "task.delete", "success", "replaced"),
+                    )
                 with self.assertRaises(ValueError):
                     repo.append_audit(
                         event_id="event-1", timestamp=NOW, actor_id="opaque-1",
