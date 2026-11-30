@@ -79,7 +79,7 @@ class SecurityRepositoryTests(unittest.TestCase):
                     repo._connection.execute(
                         "UPDATE audit_events SET outcome = 'failure' WHERE event_id = 'event-1'"
                     )
-                with self.assertRaises(Exception):
+                with self.assertRaises(sqlite3.IntegrityError):
                     repo._connection.execute(
                         "DELETE FROM audit_events WHERE event_id = 'event-1'"
                     )
