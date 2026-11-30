@@ -7,7 +7,7 @@ from saada.policy import evaluate_action
 
 class PolicyTests(unittest.TestCase):
     def test_explicit_local_actions_are_allowed(self):
-        for action in ("status.read", "audit.append", "task.create", "task.read", "task.transition"):
+        for action in ("status.read", "audit.append", "task.create", "task.read", "task.transition", "task.plan"):
             with self.subTest(action=action):
                 decision = evaluate_action(action)
                 self.assertTrue(decision.allowed)
