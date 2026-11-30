@@ -22,12 +22,13 @@ A secure, modular foundation for the SAADA project.
 
 ## Getting started
 
-This repository currently contains project documentation and a basic CI workflow. There is no application runtime or deployable service yet.
+This repository contains project documentation, a minimal dependency-free Python core library, and automated CI checks. It does not yet contain an HTTP API, database, AI agent runtime, or deployable service.
 
 1. Review the architecture and roadmap.
-2. Choose the first application capability and its acceptance criteria.
-3. Implement it in a dedicated branch with tests.
-4. Open a pull request and review the checks before merging.
+2. Run the core checks with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
+3. Define the first user-facing capability and its acceptance criteria.
+4. Implement it in a dedicated branch with tests.
+5. Open a pull request and review the checks before merging.
 
 ## Cloud integration
 
