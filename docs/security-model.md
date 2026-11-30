@@ -1,33 +1,37 @@
 # SAADA — Initial Security Model
 
-**Status:** prototype guidance; not a security certification or production control.
+**Status:** local prototype guidance; not a security certification or production control.
 
-## Current safeguards
+## Implemented safeguards
 
-- The core status contract performs no network, filesystem, or cloud operations.
-- `evaluate_action` uses a strict allowlist for explicitly named local actions: status, audit construction, task lifecycle, and planning.
-- Unknown actions and privileged operations (including cloud IAM changes, deployments, data deletion, and agent execution) are denied by default.
-- Task planning is deterministic and checks dependencies, cycles, and invalid identifiers.
-- Approval records bind one decision to one action and resource, require a distinct approver, expire within a bounded window, and can be consumed once.
-- Audit events accept a small fixed set of fields and reject empty or oversized values.
+- Core status and planning functions do not perform network or cloud operations.
+- `evaluate_action` uses an explicit allowlist; unknown and privileged actions are denied.
+- Task planning checks dependencies, cycles, and invalid identifiers.
+- Approval lifecycle records enforce a distinct requester and approver, bounded expiry, action/resource binding, and one-time consumption.
+- `SecurityRepository` persists approvals transactionally in local SQLite.
+- Audit events use a fixed, bounded schema and can be appended to local SQLite.
+- SQLite triggers reject ordinary UPDATE and DELETE statements against audit rows.
+- The local HTTP API limits request bodies, requires JSON content type, rejects duplicate JSON keys and non-standard constants, validates task IDs, and returns safe response headers.
 
-## Important limitations
+## Critical limitations
 
-- The policy module does not authenticate a caller, establish identity, validate a real-world human approval, or execute an action.
-- Approval requests are in-memory immutable records only. They are not persisted, cryptographically signed, or protected against a malicious caller fabricating records.
-- The approval module is a lifecycle primitive, not an identity provider, authorization server, approval UI, or execution gateway.
-- Audit events can now be appended to local SQLite and read with a bounded result limit. This is not tamper-evident storage: a database administrator or compromised process can still alter the file, and there is no remote replication, retention automation, or key-backed integrity proof.
-- These primitives are not a substitute for server-side authorization, cloud IAM, secrets management, tamper-evident logging, threat modeling, or independent security review.
-- `SecurityRepository` is a local persistence component only; it is not yet exposed through the HTTP API. No production environment or cloud integration is configured.
+- The HTTP API uses one shared bearer token. It does not establish human identity, roles, tenant boundaries, or per-user authorization.
+- The approval persistence module is not exposed through the HTTP API. Its actor identifiers are data fields, not proof of identity. Do not use it to authorize real external actions.
+- Approval records are not cryptographically signed. A privileged process or database administrator can modify the SQLite file or schema.
+- Audit triggers provide append-only behavior through normal SQL operations, not tamper-proof or remote immutable logging.
+- There is no managed secret store, external identity provider, rate limiting, remote audit destination, automated backup, recovery drill, production hosting, or independent security review.
+- The development WSGI server must not be exposed directly to the public internet.
 
-## Required gates before real integrations
+## Required gates before external integrations
 
-1. Define user roles and integrate an authoritative identity provider.
-2. Enforce authorization at the server and resource boundary, not only in application helpers.
-3. Move approval records to trusted managed storage with authenticated approver identity, immutable decision history, concurrency protection, expiry, and replay prevention.
-4. Require the execution gateway to re-check action, resource, actor, expiry, and one-time consumption immediately before execution.
-5. Move audit events to an access-controlled, remotely protected append-only destination and define retention.
-6. Add integration tests for authorization failures, approval tampering/replay, audit delivery failures, and privilege escalation attempts.
-7. Test in an isolated staging project with least-privilege identities and budget alerts.
+1. Select and configure an authoritative identity provider.
+2. Derive actor identity from verified authentication context; never trust actor IDs from request bodies.
+3. Implement server-side role and resource authorization with least privilege.
+4. Persist approval decisions in trusted storage with concurrency control, replay prevention, expiry, and authenticated approver identity.
+5. Require an execution gateway to re-check actor, action, resource, expiry, and one-time consumption immediately before execution.
+6. Forward audit events to an access-controlled, remotely protected append-only destination and define retention.
+7. Configure managed secrets, encrypted storage, backups, restore tests, monitoring, and incident response.
+8. Test authorization failures, approval tampering/replay, audit delivery failures, rate limits, and privilege escalation.
+9. Complete independent threat modeling and security review before staging or production release.
 
 Never treat a green unit-test workflow as evidence that these production controls exist.
