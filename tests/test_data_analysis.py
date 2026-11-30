@@ -58,7 +58,7 @@ class DataAnalysisTests(unittest.TestCase):
     def test_output_cannot_overwrite_hard_link_alias(self):
         path = self.root / "source.csv"
         alias = self.root / "hardlink.csv"
-        original = "id,value\\n1,secret\\n"
+        original = "id,value\n1,secret\n"
         path.write_text(original, encoding="utf-8")
         alias.hardlink_to(path)
         with self.assertRaises(SystemExit):
@@ -69,7 +69,7 @@ class DataAnalysisTests(unittest.TestCase):
     def test_output_cannot_overwrite_symlink_alias(self):
         path = self.root / "source.csv"
         alias = self.root / "symlink.csv"
-        original = "id,value\\n1,secret\\n"
+        original = "id,value\n1,secret\n"
         path.write_text(original, encoding="utf-8")
         try:
             alias.symlink_to(path)
