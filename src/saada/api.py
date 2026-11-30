@@ -1,9 +1,9 @@
-"""Minimal local WSGI API for SAADA task management.
+"""Minimal WSGI API for SAADA task management.
 
-This is a development/local-network prototype, not a production edge server.
-It uses one shared bearer token, so it does not provide per-user identity,
-roles, tenant isolation, or independent human approvals. Put it behind a
-hardened identity-aware gateway before any multi-user or cloud deployment.
+The default local-token mode is for loopback development only. An opt-in
+Identity Platform mode verifies provider-issued ID tokens and applies explicit
+custom-claim RBAC, but still lacks tenant isolation and production edge controls.
+Neither mode is, by itself, a production deployment.
 """
 
 import hmac
