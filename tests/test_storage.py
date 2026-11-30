@@ -13,6 +13,7 @@ class TaskRepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "saada.sqlite3"
             with TaskRepository(path) as repository:
+                self.assertEqual(repository._connection.execute("PRAGMA synchronous").fetchone()[0], 2)
                 created = repository.create(
                     task_id="task-1", title="Persist task", description="local", priority=4
                 )
