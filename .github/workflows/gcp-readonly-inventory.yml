@@ -19,14 +19,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Authenticate with Workload Identity Federation
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ vars.GCP_ACCOUNT_1_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_ACCOUNT_1_SERVICE_ACCOUNT }}
           create_credentials_file: true
 
       - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
 
       - name: List visible projects (read-only)
         shell: bash
@@ -47,14 +47,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Authenticate with Workload Identity Federation
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ vars.GCP_ACCOUNT_2_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_ACCOUNT_2_SERVICE_ACCOUNT }}
           create_credentials_file: true
 
       - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
 
       - name: List visible projects (read-only)
         shell: bash
