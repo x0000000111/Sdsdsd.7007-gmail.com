@@ -17,6 +17,7 @@ _ASSETS = {
 _SECURITY_HEADERS = (
     ("X-Content-Type-Options", "nosniff"),
     ("X-Frame-Options", "DENY"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
     ("Referrer-Policy", "no-referrer"),
     ("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"),
     ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
@@ -47,7 +48,12 @@ class LocalDashboard:
             return [b"" if method == "HEAD" else body]
 
         asset = _ASSET_ROOT / asset_name
-        if asset.is_symlink() or not asset.is_file():
+        if (
+            _ASSET_ROOT.is_symlink()
+            or asset.is_symlink()
+            or not asset.is_file()
+            or asset.resolve().parent != _ASSET_ROOT.resolve()
+        ):
             body = b"Dashboard asset unavailable"
             headers = [
                 ("Content-Type", "text/plain; charset=utf-8"),
