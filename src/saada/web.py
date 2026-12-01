@@ -6,6 +6,8 @@ passed unchanged to the authenticated SAADA API application.
 from pathlib import Path
 from http import HTTPStatus
 import mimetypes
+import os
+import stat
 
 _ASSET_ROOT = Path(__file__).resolve().parents[2] / "web"
 _ASSETS = {
@@ -22,6 +24,26 @@ _SECURITY_HEADERS = (
     ("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"),
     ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
 )
+
+
+def _read_asset(name):
+    """Read a fixed child using no-follow directory/file descriptors."""
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise OSError("safe_static_open_unavailable")
+    root_fd = os.open(_ASSET_ROOT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        asset_fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=root_fd)
+        try:
+            if not stat.S_ISREG(os.fstat(asset_fd).st_mode):
+                raise OSError("dashboard_asset_not_regular")
+            with os.fdopen(asset_fd, "rb") as stream:
+                asset_fd = -1
+                return stream.read()
+        finally:
+            if asset_fd >= 0:
+                os.close(asset_fd)
+    finally:
+        os.close(root_fd)
 
 
 class LocalDashboard:
@@ -47,13 +69,9 @@ class LocalDashboard:
             start_response("405 Method Not Allowed", headers)
             return [b"" if method == "HEAD" else body]
 
-        asset = _ASSET_ROOT / asset_name
-        if (
-            _ASSET_ROOT.is_symlink()
-            or asset.is_symlink()
-            or not asset.is_file()
-            or asset.resolve().parent != _ASSET_ROOT.resolve()
-        ):
+        try:
+            content = _read_asset(asset_name)
+        except OSError:
             body = b"Dashboard asset unavailable"
             headers = [
                 ("Content-Type", "text/plain; charset=utf-8"),
@@ -63,7 +81,6 @@ class LocalDashboard:
             start_response("404 Not Found", headers)
             return [b"" if method == "HEAD" else body]
 
-        content = asset.read_bytes()
         content_type = mimetypes.guess_type(asset_name)[0] or "application/octet-stream"
         if content_type.startswith("text/") or content_type in {"application/javascript"}:
             content_type += "; charset=utf-8"
