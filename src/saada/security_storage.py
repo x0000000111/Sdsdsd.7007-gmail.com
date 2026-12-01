@@ -248,13 +248,7 @@ class SecurityRepository:
             outcome=outcome, reason_code=reason_code,
         )
         with self._lock:
-            try:
-                try:
-                    self._insert_audit(event)
-                except sqlite3.IntegrityError as exc:
-                    raise ValueError("audit event ID already exists") from exc
-            except sqlite3.IntegrityError as exc:
-                raise ValueError("audit event ID already exists") from exc
+            self._insert_audit(event)
         return event
 
     def list_audit(self, *, limit: int = 100) -> list[AuditEvent]:
