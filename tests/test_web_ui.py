@@ -35,5 +35,17 @@ class DashboardAssetTests(unittest.TestCase):
                 self.assertNotRegex(content, r'https?://(fonts\.googleapis\.com|www\.googletagmanager\.com|www\.google-analytics\.com)')
 
 
+    def test_task_panel_uses_ephemeral_token_for_read_only_api(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn('type="password"', html)
+        self.assertIn('id="clear-token"', html)
+        self.assertIn('fetch("/v1/tasks"', js)
+        self.assertIn('method: "GET"', js)
+        self.assertIn('"Authorization": "Bearer " + sessionToken', js)
+        self.assertIn('sessionToken = null', js)
+        self.assertNotRegex(js, r'\\b(localStorage|sessionStorage|indexedDB)\\b')
+        self.assertNotIn('fetch("/v1/tasks", { method: "POST"', js)
+
 if __name__ == "__main__":
     unittest.main()
