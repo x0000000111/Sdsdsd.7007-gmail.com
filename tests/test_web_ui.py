@@ -47,5 +47,12 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertNotRegex(js, r'\\b(localStorage|sessionStorage|indexedDB)\\b')
         self.assertNotIn('fetch("/v1/tasks", { method: "POST"', js)
 
+    def test_overview_task_metric_is_bound_to_verified_task_fetch(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="metric-task-count"', html)
+        self.assertIn('count.textContent = String(items.length)', js)
+        self.assertIn('note.textContent = "آخر جلب موثّق من قاعدة المهام"', js)
+
 if __name__ == "__main__":
     unittest.main()
