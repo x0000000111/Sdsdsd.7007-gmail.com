@@ -30,6 +30,10 @@ Configure these under **Settings → Secrets and variables → Actions → Varia
 
 These identifiers are configuration, not credentials. Do not put service-account private keys, access tokens, passwords, or recovery codes in repository variables or files.
 
+## Repository-side policy check
+
+A separate GitHub Actions workflow, `.github/workflows/gcp-readonly-policy.yml`, runs on pull requests that touch this integration and can also be started manually. It checks that the inventory workflow retains its pinned action revisions, manual-only trigger, minimum GitHub permissions, and project-list-only command set. This is a static policy check, not a substitute for reviewing the Google Cloud trust policy or running an authenticated inventory.
+
 ## Google Cloud administrator setup (not performed by this PR)
 
 For each account, a Google Cloud administrator must:
