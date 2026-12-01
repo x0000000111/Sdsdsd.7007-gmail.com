@@ -4,7 +4,6 @@ Only a fixed allowlist of static assets is served. All other requests are
 passed unchanged to the authenticated SAADA API application.
 """
 from pathlib import Path
-from http import HTTPStatus
 import mimetypes
 import os
 import stat
