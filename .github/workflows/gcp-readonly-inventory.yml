@@ -1,0 +1,99 @@
+name: Google Cloud read-only project inventory
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: gcp-readonly-inventory
+  cancel-in-progress: false
+
+jobs:
+  account-1:
+    name: Inventory Google Cloud account 1
+    if: ${{ vars.GCP_ACCOUNT_1_WIF_PROVIDER != '' && vars.GCP_ACCOUNT_1_SERVICE_ACCOUNT != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Authenticate with Workload Identity Federation
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.GCP_ACCOUNT_1_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_ACCOUNT_1_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
+
+      - name: List visible projects (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo '### Google Cloud account 1'
+            echo 'Project visibility is limited to the permissions granted to the federated service account.'
+            echo '~~~text'
+            gcloud projects list --format='table(projectId,name,lifecycleState)' --quiet
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  account-2:
+    name: Inventory Google Cloud account 2
+    if: ${{ vars.GCP_ACCOUNT_2_WIF_PROVIDER != '' && vars.GCP_ACCOUNT_2_SERVICE_ACCOUNT != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Authenticate with Workload Identity Federation
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.GCP_ACCOUNT_2_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_ACCOUNT_2_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
+
+      - name: List visible projects (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo '### Google Cloud account 2'
+            echo 'Project visibility is limited to the permissions granted to the federated service account.'
+            echo '~~~text'
+            gcloud projects list --format='table(projectId,name,lifecycleState)' --quiet
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  configuration-status:
+    name: Report missing account configuration
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Explain configuration state
+        env:
+          A1_PROVIDER: ${{ vars.GCP_ACCOUNT_1_WIF_PROVIDER }}
+          A1_SERVICE_ACCOUNT: ${{ vars.GCP_ACCOUNT_1_SERVICE_ACCOUNT }}
+          A2_PROVIDER: ${{ vars.GCP_ACCOUNT_2_WIF_PROVIDER }}
+          A2_SERVICE_ACCOUNT: ${{ vars.GCP_ACCOUNT_2_SERVICE_ACCOUNT }}
+        shell: bash
+        run: |
+          {
+            echo '### Configuration status'
+            if [[ -n "$A1_PROVIDER" && -n "$A1_SERVICE_ACCOUNT" ]]; then
+              echo '- Account 1: WIF variables present; inventory job result is shown above.'
+            else
+              echo '- Account 1: not configured; no authentication attempt was made.'
+            fi
+            if [[ -n "$A2_PROVIDER" && -n "$A2_SERVICE_ACCOUNT" ]]; then
+              echo '- Account 2: WIF variables present; inventory job result is shown above.'
+            else
+              echo '- Account 2: not configured; no authentication attempt was made.'
+            fi
+            echo
+            echo 'This workflow only lists projects. It does not create, update, delete, deploy, enable APIs, or change IAM or billing.'
+          } >> "$GITHUB_STEP_SUMMARY"
