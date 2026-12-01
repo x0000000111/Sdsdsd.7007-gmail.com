@@ -1,0 +1,41 @@
+name: SAADA ChatGPT + Gemini bridge
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "One prompt to send independently to both models (do not include secrets or sensitive personal data)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saada-ai-bridge-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Run the two providers independently
+        env:
+          SAADA_PROMPT: ${{ inputs.prompt }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python3 tools/saada_ai_bridge.py
+
+      - name: Upload comparison result
+        if: always() && hashFiles('saada-ai-bridge-results.json') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: saada-ai-bridge-results
+          path: saada-ai-bridge-results.json
+          retention-days: 7
