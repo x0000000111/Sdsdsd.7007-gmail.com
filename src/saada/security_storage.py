@@ -156,7 +156,14 @@ class SecurityRepository:
         return self._approval(row) if row else None
 
     def decide(self, request_id: str, *, approver_id: str, decision: str,
-               decided_at: str, now: str) -> ApprovalRequest:
+               decided_at: str, now: str, audit_event_id: str,
+               audit_timestamp: str) -> ApprovalRequest:
+        """Decide and append the matching audit event in one transaction."""
+        event = create_audit_event(
+            event_id=audit_event_id, timestamp=audit_timestamp,
+            actor_id=approver_id, action="approval.decide",
+            outcome=decision, reason_code="approval_decided",
+        )
         with self._lock:
             self._connection.execute("BEGIN IMMEDIATE")
             try:
@@ -170,12 +177,15 @@ class SecurityRepository:
                     self._approval(row), approver_id=approver_id, decision=decision,
                     decided_at=decided_at, now=now,
                 )
-                self._connection.execute(
+                cursor = self._connection.execute(
                     """UPDATE approval_requests
                     SET status = ?, approver_id = ?, decided_at = ?
                     WHERE request_id = ? AND status = 'pending'""",
                     (updated.status, updated.approver_id, updated.decided_at, request_id),
                 )
+                if cursor.rowcount != 1:
+                    raise ValueError("approval request changed concurrently")
+                self._insert_audit(event)
                 self._connection.execute("COMMIT")
                 return updated
             except Exception:
@@ -183,7 +193,14 @@ class SecurityRepository:
                 raise
 
     def consume(self, request_id: str, *, action: str, resource_id: str,
-                consumed_at: str, now: str) -> ApprovalRequest:
+                consumed_at: str, now: str, actor_id: str,
+                audit_event_id: str, audit_timestamp: str) -> ApprovalRequest:
+        """Consume and append the matching audit event in one transaction."""
+        event = create_audit_event(
+            event_id=audit_event_id, timestamp=audit_timestamp,
+            actor_id=actor_id, action="approval.consume",
+            outcome="success", reason_code="approval_consumed",
+        )
         with self._lock:
             self._connection.execute("BEGIN IMMEDIATE")
             try:
@@ -197,16 +214,29 @@ class SecurityRepository:
                     self._approval(row), action=action, resource_id=resource_id,
                     consumed_at=consumed_at, now=now,
                 )
-                self._connection.execute(
+                cursor = self._connection.execute(
                     """UPDATE approval_requests SET status = 'consumed', consumed_at = ?
                     WHERE request_id = ? AND status = 'approved'""",
                     (updated.consumed_at, request_id),
                 )
+                if cursor.rowcount != 1:
+                    raise ValueError("approval request changed concurrently")
+                self._insert_audit(event)
                 self._connection.execute("COMMIT")
                 return updated
             except Exception:
                 self._connection.execute("ROLLBACK")
                 raise
+
+    def _insert_audit(self, event: AuditEvent) -> None:
+        """Insert an already validated audit event inside the caller's transaction."""
+        self._connection.execute(
+            """INSERT INTO audit_events
+            (event_id, timestamp, actor_id, action, outcome, reason_code)
+            VALUES (?, ?, ?, ?, ?, ?)""",
+            (event.event_id, event.timestamp, event.actor_id, event.action,
+             event.outcome, event.reason_code),
+        )
 
     def append_audit(self, *, event_id, timestamp, actor_id, action, outcome, reason_code):
         event = create_audit_event(
@@ -215,13 +245,10 @@ class SecurityRepository:
         )
         with self._lock:
             try:
-                self._connection.execute(
-                    """INSERT INTO audit_events
-                    (event_id, timestamp, actor_id, action, outcome, reason_code)
-                    VALUES (?, ?, ?, ?, ?, ?)""",
-                    (event.event_id, event.timestamp, event.actor_id, event.action,
-                     event.outcome, event.reason_code),
-                )
+                try:
+                    self._insert_audit(event)
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError("audit event ID already exists") from exc
             except sqlite3.IntegrityError as exc:
                 raise ValueError("audit event ID already exists") from exc
         return event
