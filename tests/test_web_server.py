@@ -1,8 +1,12 @@
 """Tests for the allowlisted local dashboard WSGI wrapper."""
 import io
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from saada.web import LocalDashboard
+from saada.web import LocalDashboard, _ASSET_ROOT
 
 
 class LocalDashboardTests(unittest.TestCase):
@@ -70,6 +74,30 @@ class LocalDashboardTests(unittest.TestCase):
         self.assertEqual(response["status"], "200 OK")
         self.assertEqual(self.forwarded, [("GET", "/../../etc/passwd")])
 
+
+    def test_symlinked_asset_root_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            real = root / "real"
+            real.mkdir()
+            (real / "index.html").write_text("must not be served", encoding="utf-8")
+            link = root / "web-link"
+            link.symlink_to(real, target_is_directory=True)
+            with patch("saada.web._ASSET_ROOT", link):
+                response = self.request("GET", "/")
+            self.assertEqual(response["status"], "404 Not Found")
+            self.assertNotIn(b"must not be served", response["body"])
+
+    def test_symlinked_asset_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            outside = root / "outside.html"
+            outside.write_text("must not be served", encoding="utf-8")
+            (root / "index.html").symlink_to(outside)
+            with patch("saada.web._ASSET_ROOT", root):
+                response = self.request("GET", "/")
+            self.assertEqual(response["status"], "404 Not Found")
+            self.assertNotIn(b"must not be served", response["body"])
 
 if __name__ == "__main__":
     unittest.main()
