@@ -38,7 +38,8 @@ class SecurityRepositoryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reopened.consume(
                         "approval-1", action="cloud.deploy", resource_id="service-a",
-                        consumed_at=NOW, now=NOW,
+                        consumed_at=NOW, now=NOW, actor_id="worker-1",
+                        audit_event_id="consume-duplicate", audit_timestamp=NOW,
                     )
 
     def test_wrong_resource_and_self_approval_are_rejected(self):
@@ -67,7 +68,8 @@ class SecurityRepositoryTests(unittest.TestCase):
                 repo.decide("approval-2", approver_id="same", decision="approved",
                             decided_at=NOW, now=NOW, audit_event_id="decision-2", audit_timestamp=NOW)
             repo.decide("approval-2", approver_id="other", decision="approved",
-                        decided_at=NOW, now=NOW)
+                        decided_at=NOW, now=NOW, audit_event_id="decision-3",
+                        audit_timestamp=NOW)
             with self.assertRaises(ValueError):
                 repo.consume("approval-2", action="cloud.delete", resource_id="service-a",
                              consumed_at=NOW, now=NOW, actor_id="worker-2", audit_event_id="consume-wrong", audit_timestamp=NOW)
@@ -81,7 +83,8 @@ class SecurityRepositoryTests(unittest.TestCase):
                 repo.create_approval(**args)
             with self.assertRaises(KeyError):
                 repo.decide("missing", approver_id="b", decision="approved",
-                            decided_at=NOW, now=NOW)
+                            decided_at=NOW, now=NOW, audit_event_id="missing",
+                            audit_timestamp=NOW)
 
     def test_audit_is_durable_bounded_and_rejects_duplicate_ids(self):
         with tempfile.TemporaryDirectory() as directory:
