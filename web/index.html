@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="واجهة SAADA المحلية لإدارة المهام والمعرفة والحوكمة والتشخيص.">
+  <title>SAADA — مركز القيادة</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="التنقل الرئيسي">
+      <a class="brand" href="#overview" aria-label="SAADA الرئيسية">
+        <span class="brand-mark">S</span><span><b>SAADA</b><small>منظومة المساعدة الذكية</small></span>
+      </a>
+      <div class="side-label">مساحة العمل</div>
+      <nav id="main-nav">
+        <button class="nav-item active" data-view="overview"><span>◈</span> نظرة عامة</button>
+        <button class="nav-item" data-view="tasks"><span>▤</span> المهام والخطط</button>
+        <button class="nav-item" data-view="agents"><span>✣</span> الطيارون</button>
+        <button class="nav-item" data-view="knowledge"><span>▧</span> المعرفة والأدلة</button>
+        <button class="nav-item" data-view="forge"><span>⚒</span> مصنع البناء</button>
+        <button class="nav-item" data-view="security"><span>⬡</span> الأمن والحوكمة</button>
+        <button class="nav-item" data-view="operations"><span>⌁</span> التشغيل والتعافي</button>
+        <button class="nav-item" data-view="console"><span>›_</span> Console</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><span class="dot green"></span><div><b>خصوصية أولاً</b><small>لا اتصال خارجي تلقائي</small></div></div>
+        <small class="version">واجهة أولية · 0.1.0</small>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">مركز القيادة / <span id="crumb">نظرة عامة</span></div><h1 id="page-title">أهلاً بك في SAADA</h1></div>
+        <div class="top-actions"><span class="status-pill"><i class="dot amber"></i><span id="connection-label">غير متصلة بالمحرك</span></span><button class="icon-button" id="refresh-btn" title="فحص الاتصال" aria-label="فحص الاتصال">↻</button><div class="avatar" aria-label="المستخدم">م</div></div>
+      </header>
+      <section class="view active" id="view-overview">
+        <div class="hero">
+          <div><span class="kicker">منظومة موحدة · محلية أولاً</span><h2>العقل المنظم،<br><em>والعمل الموثّق.</em></h2><p>مساحة واحدة للتخطيط والمعرفة والبناء والمراجعة، مع إبقاء القرار الحساس بيد الإنسان.</p><button class="primary" data-go="tasks">استكشف مساحة العمل <span>←</span></button></div>
+          <div class="hero-orbit" aria-hidden="true"><div class="orbit o1"></div><div class="orbit o2"></div><div class="core">S<span>✦</span></div><b class="orbit-tag t1">معرفة</b><b class="orbit-tag t2">تحقق</b><b class="orbit-tag t3">حوكمة</b></div>
+        </div>
+        <div class="section-head"><div><span class="eyebrow">صورة النظام</span><h2>مؤشرات الحالة</h2></div><span class="muted">لا تُعرض بيانات تشغيل إلا بعد اتصال موثّق</span></div>
+        <div class="metric-grid">
+          <article class="metric"><div class="metric-icon blue">▤</div><span>المهام المسجلة</span><strong>—</strong><small>بانتظار ربط مخزن المهام</small></article>
+          <article class="metric"><div class="metric-icon purple">✣</div><span>الطيارون العاملون</span><strong>0</strong><small>الأدوار معرفة تصميمياً فقط</small></article>
+          <article class="metric"><div class="metric-icon teal">▧</div><span>مصادر المعرفة</span><strong>—</strong><small>بانتظار فهرس موثوق</small></article>
+          <article class="metric"><div class="metric-icon amber">⬡</div><span>بوابة الأمان</span><strong>مغلقة</strong><small>لا تنفيذ خارجي من الواجهة</small></article>
+        </div>
+        <div class="content-grid">
+          <article class="panel"><div class="panel-head"><div><span class="eyebrow">مسارات SAADA</span><h3>منظومة متعددة القدرات</h3></div><span class="tag">12 مجالاً</span></div><div class="module-list">
+            <div><b>01</b><span><strong>ذكاء المعرفة والأدلة</strong><small>تنظيم المصادر وفحص موثوقيتها</small></span><i>↗</i></div>
+            <div><b>02</b><span><strong>الذكاء المعرفي والاستكشاف</strong><small>تحليل الفرضيات واكتشاف الفجوات</small></span><i>↗</i></div>
+            <div><b>03</b><span><strong>مصانع الأدوات وقواعد البيانات</strong><small>بناء محلي مضبوط وقابل للاختبار</small></span><i>↗</i></div>
+            <div><b>04</b><span><strong>التعاون والأمن والتعافي</strong><small>مراجعة مستقلة وحفظ نقاط الرجوع</small></span><i>↗</i></div>
+          </div></article>
+          <article class="panel"><div class="panel-head"><div><span class="eyebrow">مبادئ التشغيل</span><h3>حدود واضحة</h3></div><span class="shield">⬡</span></div><ul class="principles"><li><span class="check">✓</span> صفر رسوم تلقائياً</li><li><span class="check">✓</span> القراءة فقط للتكاملات الخارجية</li><li><span class="check">✓</span> موافقة بشرية للتغييرات الحساسة</li><li><span class="check">✓</span> لا ادعاء بتشغيل 24/7 دون إثبات</li><li><span class="check">✓</span> سجل تدقيق ومراجعة قبل التنفيذ</li></ul><div class="notice">هذه واجهة أولية؛ لا تتصل حالياً بقاعدة SAADA ولا تشغّل طيارين أو عمالاً.</div></article>
+        </div>
+      </section>
+      <section class="view" id="view-tasks"><div class="section-head"><div><span class="eyebrow">إدارة العمل</span><h2>المهام والخطط</h2></div></div><div class="empty-state"><div class="empty-icon">▤</div><h3>مصدر المهام غير مربوط</h3><p>ستظهر المهام وحالاتها وأولوياتها هنا بعد ربط الواجهة بواجهة SAADA المحلية الموثّقة.</p><button class="secondary" data-go="console">افتح Console</button></div></section>
+      <section class="view" id="view-agents"><div class="section-head"><div><span class="eyebrow">التنسيق الذكي</span><h2>طيارو SAADA</h2></div></div><div class="role-grid"><article class="role-card"><b>01</b><h3>Orchestrator</h3><p>تنسيق الأولويات وتوزيع العمل</p><span class="tag muted-tag">دور تصميمي</span></article><article class="role-card"><b>02</b><h3>Research Pilot</h3><p>البحث والتعلم وتقييم الأدلة</p><span class="tag muted-tag">دور تصميمي</span></article><article class="role-card"><b>03</b><h3>Guardian Pilot</h3><p>مراجعة الأمن وحدود الصلاحيات</p><span class="tag muted-tag">دور تصميمي</span></article><article class="role-card"><b>04</b><h3>Quality Pilot</h3><p>الاختبارات والتحقق المستقل</p><span class="tag muted-tag">دور تصميمي</span></article></div><div class="notice">الأسماء أعلاه أدوار مقترحة وليست وكلاء مستقلين قيد التشغيل.</div></section>
+      <section class="view" id="view-knowledge"><div class="section-head"><div><span class="eyebrow">ذاكرة موثقة</span><h2>المعرفة والأدلة</h2></div></div><div class="empty-state"><div class="empty-icon">▧</div><h3>لا يوجد فهرس موصول بعد</h3><p>سيُحفظ لكل معلومة مصدرها وتاريخها ونوعها ومستوى الثقة وموعد مراجعتها.</p></div></section>
+      <section class="view" id="view-forge"><div class="section-head"><div><span class="eyebrow">التطوير المنضبط</span><h2>مصنع البناء</h2></div></div><div class="role-grid"><article class="role-card"><b>⚒</b><h3>Tool Forge</h3><p>تصميم أدوات صغيرة قابلة للاختبار</p></article><article class="role-card"><b>▦</b><h3>Database Forge</h3><p>مخططات بيانات وترحيلات مراجعة</p></article><article class="role-card"><b>✣</b><h3>Agent Forge</h3><p>تعريف أدوار وحدود وصلاحيات الطيارين</p></article><article class="role-card"><b>↻</b><h3>Evaluation Forge</h3><p>معايير قبول واختبارات رجعية</p></article></div><div class="notice">لا يتم نشر أو دمج أو تفعيل أي مكوّن من هذه الشاشة.</div></section>
+      <section class="view" id="view-security"><div class="section-head"><div><span class="eyebrow">الحماية والقرار</span><h2>الأمن والحوكمة</h2></div></div><div class="content-grid"><article class="panel"><h3>بوابات الموافقة</h3><ul class="principles"><li><span class="check">✓</span> القراءة والاستكشاف</li><li><span class="check">✓</span> بناء محلي ضمن مساحة معزولة</li><li><span class="warn">!</span> تشغيل محدود بعد فحص</li><li><span class="warn">!</span> تغيير خارجي بموافقة محددة</li></ul></article><article class="panel"><h3>حالة السجل</h3><p class="muted">غير متصل بمخزن التدقيق.</p><div class="notice">لا تعرض هذه الواجهة سجلات أو موافقات وهمية. لا تضع أسراراً أو مفاتيح API هنا.</div></article></div></section>
+      <section class="view" id="view-operations"><div class="section-head"><div><span class="eyebrow">الاستمرارية</span><h2>التشغيل والتعافي</h2></div></div><div class="empty-state"><div class="empty-icon">⌁</div><h3>لا توجد مراقبة خلفية مفعلة</h3><p>هذه الشاشة لا تشغّل خدمة دائمة. يلزم runtime فعلي، ومراقبة، واختبار استعادة، وإثبات توافر قبل إعلان 24/7.</p><button class="secondary" id="health-btn">فحص محلي اختياري</button><pre id="health-output" class="output" hidden></pre></div></section>
+      <section class="view" id="view-console"><div class="section-head"><div><span class="eyebrow">سطر الأوامر</span><h2>SAADA Console</h2></div><span class="tag">محلي للواجهة فقط</span></div><div class="terminal"><div class="terminal-bar"><span></span><span></span><span></span><b>saada-console — safe mode</b></div><div class="terminal-body" id="terminal-log" aria-live="polite"><p class="terminal-muted">SAADA Console UI 0.1.0</p><p class="terminal-muted">هذه وحدة تفاعلية للواجهة فقط. لا تنفّذ أوامر نظام ولا تتصل بخدمات خارجية.</p><p>اكتب <code>help</code> لعرض الأوامر المتاحة.</p></div><form id="console-form" class="terminal-form"><label for="console-input">saada $</label><input id="console-input" autocomplete="off" spellcheck="false" placeholder="اكتب help ثم Enter"><button type="submit" aria-label="تنفيذ أمر الواجهة">↵</button></form></div><p class="muted small">الأوامر المتاحة: help، status، modules، clear. لا يوجد تنفيذ shell أو وصول للملفات.</p></section>
+      <footer>SAADA · بناء مسؤول · الإنسان في دائرة القرار <span>واجهة تجريبية غير متصلة بالمحرك</span></footer>
+    </main>
+  </div>
+</body>
+</html>
