@@ -25,20 +25,21 @@ class SecurityRepositoryTests(unittest.TestCase):
                 self.assertEqual(pending.status, "pending")
                 approved = repo.decide(
                     "approval-1", approver_id="user-b", decision="approved",
-                    decided_at=NOW, now=NOW,
+                    decided_at=NOW, now=NOW, audit_event_id="decision-1", audit_timestamp=NOW,
                 )
                 self.assertEqual(approved.status, "approved")
             with SecurityRepository(path) as reopened:
                 self.assertEqual(reopened.get_approval("approval-1").status, "approved")
                 consumed = reopened.consume(
                     "approval-1", action="cloud.deploy", resource_id="service-a",
-                    consumed_at=NOW, now=NOW,
+                    consumed_at=NOW, now=NOW, actor_id="worker-1", audit_event_id="consume-1", audit_timestamp=NOW,
                 )
                 self.assertEqual(consumed.status, "consumed")
                 with self.assertRaises(ValueError):
                     reopened.consume(
                         "approval-1", action="cloud.deploy", resource_id="service-a",
-                        consumed_at=NOW, now=NOW,
+                        consumed_at=NOW, now=NOW, actor_id="worker-1",
+                        audit_event_id="consume-duplicate", audit_timestamp=NOW,
                     )
 
     def test_wrong_resource_and_self_approval_are_rejected(self):
@@ -65,12 +66,13 @@ class SecurityRepositoryTests(unittest.TestCase):
                 )
             with self.assertRaises(ValueError):
                 repo.decide("approval-2", approver_id="same", decision="approved",
-                            decided_at=NOW, now=NOW)
+                            decided_at=NOW, now=NOW, audit_event_id="decision-2", audit_timestamp=NOW)
             repo.decide("approval-2", approver_id="other", decision="approved",
-                        decided_at=NOW, now=NOW)
+                        decided_at=NOW, now=NOW, audit_event_id="decision-3",
+                        audit_timestamp=NOW)
             with self.assertRaises(ValueError):
                 repo.consume("approval-2", action="cloud.delete", resource_id="service-a",
-                             consumed_at=NOW, now=NOW)
+                             consumed_at=NOW, now=NOW, actor_id="worker-2", audit_event_id="consume-wrong", audit_timestamp=NOW)
 
     def test_duplicate_approval_and_missing_request(self):
         with SecurityRepository(":memory:") as repo:
@@ -81,7 +83,8 @@ class SecurityRepositoryTests(unittest.TestCase):
                 repo.create_approval(**args)
             with self.assertRaises(KeyError):
                 repo.decide("missing", approver_id="b", decision="approved",
-                            decided_at=NOW, now=NOW)
+                            decided_at=NOW, now=NOW, audit_event_id="missing",
+                            audit_timestamp=NOW)
 
     def test_audit_is_durable_bounded_and_rejects_duplicate_ids(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -114,6 +117,32 @@ class SecurityRepositoryTests(unittest.TestCase):
                     )
             with SecurityRepository(path) as reopened:
                 self.assertEqual(reopened.list_audit()[0].event_id, "event-1")
+
+    def test_approval_transition_and_audit_are_atomic(self):
+        with SecurityRepository(":memory:") as repo:
+            repo.create_approval(
+                request_id="atomic", requester_id="requester", action="file.write",
+                resource_id="doc-1", expires_at=EXPIRY, now=NOW,
+            )
+            repo.append_audit(
+                event_id="duplicate", timestamp=NOW, actor_id="other",
+                action="test", outcome="success", reason_code="seed",
+            )
+            with self.assertRaises(ValueError):
+                repo.decide(
+                    "atomic", approver_id="reviewer", decision="approved",
+                    decided_at=NOW, now=NOW, audit_event_id="duplicate",
+                    audit_timestamp=NOW,
+                )
+            self.assertEqual(repo.get_approval("atomic").status, "pending")
+            self.assertEqual(len(repo.list_audit()), 1)
+            repo.decide(
+                "atomic", approver_id="reviewer", decision="approved",
+                decided_at=NOW, now=NOW, audit_event_id="atomic-decision",
+                audit_timestamp=NOW,
+            )
+            self.assertEqual(repo.get_approval("atomic").status, "approved")
+            self.assertEqual(len(repo.list_audit()), 2)
 
     def test_audit_limit_is_validated(self):
         with SecurityRepository(":memory:") as repo:
