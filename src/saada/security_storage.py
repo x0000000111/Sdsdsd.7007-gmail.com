@@ -162,7 +162,8 @@ class SecurityRepository:
         event = create_audit_event(
             event_id=audit_event_id, timestamp=audit_timestamp,
             actor_id=approver_id, action="approval.decide",
-            outcome=decision, reason_code="approval_decided",
+            outcome="success" if decision == "approved" else "denied",
+            reason_code="approval_approved" if decision == "approved" else "approval_rejected",
         )
         with self._lock:
             self._connection.execute("BEGIN IMMEDIATE")
