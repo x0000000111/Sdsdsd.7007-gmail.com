@@ -89,6 +89,10 @@
 
   function renderTasks(items) {
     taskResults.replaceChildren();
+    const count = document.getElementById("metric-task-count");
+    const note = document.getElementById("metric-task-note");
+    if (count) count.textContent = String(items.length);
+    if (note) note.textContent = "آخر جلب موثّق من قاعدة المهام";
     if (!items.length) {
       const empty = document.createElement("div");
       empty.className = "task-empty";
