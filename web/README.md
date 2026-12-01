@@ -1,31 +1,38 @@
 # SAADA Web Interface
 
-A dependency-free, Arabic RTL dashboard prototype for the SAADA local foundation.
+Arabic RTL dashboard for the SAADA local foundation. The development server serves the dashboard and API on one loopback origin.
 
-## Preview locally
+## Run the integrated local dashboard
 
-From the repository root:
+From the repository root, in a terminal:
 
 ```bash
-python3 -m http.server 8080 --directory web
+export SAADA_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export SAADA_DATABASE_PATH="$PWD/saada.sqlite3"
+PYTHONPATH=src python3 -m saada.server
 ```
 
-Open `http://127.0.0.1:8080`.
+Open **http://127.0.0.1:8080** on the same device. Keep the terminal running while using the dashboard. Stop the development server with Ctrl+C.
 
-This serves static files only. It does not start the SAADA engine or expose the API. The Console supports only the built-in UI commands `help`, `status`, `modules`, and `clear`; it is not a shell.
+The server rejects any bind address other than `127.0.0.1`. It is a development-only service and must not be exposed directly to a LAN, the public internet, or used as a production deployment.
 
-## Current scope
+## Integrated features
 
-- Responsive Arabic RTL navigation and dashboard.
-- Clearly marked design-only agent roles and disconnected data panels.
-- UI-only command console with a strict allowlist.
-- Optional same-origin `GET /health` probe initiated by the user.
-- No remote font, analytics, third-party scripts, credential storage, shell execution, or external writes.
+- Responsive Arabic RTL dashboard and local static assets.
+- `GET /health` probe initiated by the user.
+- Read-only task list via authenticated `GET /v1/tasks`.
+- The user enters the local API token into the task page; it is held only in page memory, never browser storage, and can be cleared. Refreshing the page also clears it.
+- Console remains a UI-only allowlist: `help`, `status`, `modules`, `clear`. It is not a shell.
+- Static asset paths are served from a fixed allowlist with same-origin CSP and security headers.
 
-## Integration contract
+## Security boundaries
 
-The page does not assume that API routes exist beyond the explicitly probed `GET /health`. It does not call task, approval, audit, or agent endpoints. Any future integration must use documented API contracts, authenticated identity, tenant/resource authorization, bounded requests, and explicit approval for sensitive operations. Never put API tokens in browser storage or source files.
+- The task panel makes only a GET request. It cannot create, update, transition, or delete tasks.
+- The token is sent only to the same-origin local API in an Authorization header. Do not use this shared local-token mode on a multi-user or publicly reachable system.
+- No credentials are stored in source files, browser storage, logs, or URL parameters.
+- The UI has no remote fonts, analytics, third-party scripts, cloud dependencies, or external writes.
+- Current API local-token mode is for loopback development. Tenant isolation, authenticated approval flows, hardened production gateway controls, and a production identity lifecycle remain separate readiness gates.
 
 ## Status semantics
 
-A successful static page load means only that the UI assets were served. It does not establish engine connectivity, running agents, database readiness, monitoring, or 24/7 availability. A health probe is informational and only reports the response returned by the same-origin endpoint.
+A successful page load means only that static UI assets were served. The health endpoint confirms the local API process responds; it does not establish database integrity, running agents, monitoring, backup freshness, disaster recovery, or 24/7 availability. The task list is actual API data only after an authenticated successful response.
