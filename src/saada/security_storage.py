@@ -230,13 +230,16 @@ class SecurityRepository:
 
     def _insert_audit(self, event: AuditEvent) -> None:
         """Insert an already validated audit event inside the caller's transaction."""
-        self._connection.execute(
-            """INSERT INTO audit_events
-            (event_id, timestamp, actor_id, action, outcome, reason_code)
-            VALUES (?, ?, ?, ?, ?, ?)""",
-            (event.event_id, event.timestamp, event.actor_id, event.action,
-             event.outcome, event.reason_code),
-        )
+        try:
+            self._connection.execute(
+                """INSERT INTO audit_events
+                (event_id, timestamp, actor_id, action, outcome, reason_code)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (event.event_id, event.timestamp, event.actor_id, event.action,
+                 event.outcome, event.reason_code),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("audit event ID already exists") from exc
 
     def append_audit(self, *, event_id, timestamp, actor_id, action, outcome, reason_code):
         event = create_audit_event(
