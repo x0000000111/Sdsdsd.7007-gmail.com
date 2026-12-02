@@ -28,6 +28,25 @@ class SecurityCoreTests(unittest.TestCase):
                                        action="deploy", resource="staging", approved_by="reviewer-1"))
         store.close()
 
+    def test_approval_can_be_consumed_only_once_under_concurrency(self):
+        store = ApprovalStore()
+        approval = store.issue(
+            subject="service-1", action="external_write", resource="system-a",
+            approved_by="reviewer-1",
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=2),
+        )
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(
+                lambda _: store.consume(
+                    approval.approval_id, subject="service-1",
+                    action="external_write", resource="system-a",
+                    approved_by="reviewer-1",
+                ),
+                range(20),
+            ))
+        self.assertEqual(sum(results), 1)
+        store.close()
+
     def test_audit_chain_verifies(self):
         audit = AuditLog()
         audit.append(actor="user-1", action="inspect", resource="repo", outcome="allowed")
