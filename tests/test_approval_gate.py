@@ -12,6 +12,8 @@ class TokenVerifier:
             "reviewer-b": {"sub": "reviewer-b", "saada_role": "security_reviewer"},
             "operator": {"sub": "operator", "saada_role": "operator"},
         }
+        if token == "provider-error":
+            raise RuntimeError("identity provider unavailable")
         if token not in identities:
             raise ValueError("invalid token")
         return identities[token]
@@ -72,6 +74,14 @@ class ApprovalGateTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(PermissionError, "security_reviewer_role_required"):
             self.issue(reviewer_token="operator")
+
+    def test_identity_provider_exception_fails_closed(self):
+        approval = self.issue()
+        decision = self.gate.authorize(
+            reviewer_token="provider-error", subject="svc-1", action="deploy",
+            resource="staging", approval_id=approval.approval_id,
+        )
+        self.assertFalse(decision.allowed)
 
     def test_expired_approval_cannot_be_issued(self):
         with self.assertRaisesRegex(ValueError, "approval_expiry_must_be_in_future"):
