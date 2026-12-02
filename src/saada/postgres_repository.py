@@ -52,6 +52,82 @@ class PostgresTaskRepository:
             raise ValueError("invalid_idempotency_key")
         return value
 
+
+    @staticmethod
+    def _encode_cursor(updated_at, task_id):
+        import base64
+        import datetime
+        if isinstance(updated_at, datetime.datetime):
+            timestamp = updated_at.isoformat()
+        elif isinstance(updated_at, str):
+            timestamp = updated_at
+        else:
+            raise ValueError("invalid_cursor_timestamp")
+        payload = json.dumps(
+            {"updated_at": timestamp, "id": str(UUID(str(task_id)))},
+            sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")
+        return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+    @staticmethod
+    def _decode_cursor(value):
+        import base64
+        import datetime
+        if not isinstance(value, str) or not 1 <= len(value) <= 512:
+            raise ValueError("invalid_cursor")
+        try:
+            padded = value + "=" * (-len(value) % 4)
+            payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+            if not isinstance(payload, dict) or set(payload) != {"updated_at", "id"}:
+                raise ValueError("invalid_cursor")
+            timestamp = datetime.datetime.fromisoformat(payload["updated_at"].replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                raise ValueError("invalid_cursor")
+            task_id = str(UUID(payload["id"]))
+            return timestamp.isoformat(), task_id
+        except (ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("invalid_cursor") from exc
+
+    def list_tasks(self, tenant_id, subject_id, limit=50, cursor=None):
+        """List owner-scoped tasks using stable keyset pagination.
+
+        Authorization/membership must be resolved before this call. Tenant and
+        owner predicates are explicit in addition to FORCE RLS. Cursors are
+        opaque navigation tokens, not authorization credentials.
+        """
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("invalid_limit")
+        tenant = str(UUID(str(tenant_id)))
+        if not isinstance(subject_id, str) or not subject_id.strip() or len(subject_id) > 256:
+            raise ValueError("invalid_subject_id")
+        boundary = self._decode_cursor(cursor) if cursor is not None else None
+        connection = self._connection_factory()
+        try:
+            with tenant_transaction(connection, tenant, subject_id) as db_cursor:
+                base = (
+                    "SELECT id::text AS id, title, description, priority, state, "
+                    "created_at, updated_at FROM tasks "
+                    "WHERE tenant_id = %s::uuid AND owner_subject = %s"
+                )
+                params = [tenant, subject_id]
+                if boundary is not None:
+                    base += " AND (updated_at, id) < (%s::timestamptz, %s::uuid)"
+                    params.extend(boundary)
+                base += " ORDER BY updated_at DESC, id DESC LIMIT %s"
+                params.append(limit + 1)
+                db_cursor.execute(base, tuple(params))
+                rows = db_cursor.fetchall()
+                items = [self._mapping(db_cursor, row) for row in rows[:limit]]
+                next_cursor = None
+                if len(rows) > limit and items:
+                    last = items[-1]
+                    next_cursor = self._encode_cursor(last["updated_at"], last["id"])
+                return {"items": items, "next_cursor": next_cursor}
+        finally:
+            close = getattr(connection, "close", None)
+            if callable(close):
+                close()
+
     def create_task(self, tenant_id, subject_id, title, request_id,
                     description=None, priority="normal", idempotency_key=None):
         """Create a task, atomically recording audit and optional replay data.
