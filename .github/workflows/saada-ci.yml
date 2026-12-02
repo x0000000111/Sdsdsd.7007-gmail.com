@@ -20,7 +20,9 @@ jobs:
           python-version: "3.11"
       - name: Install test and dependency audit tools
         run: python -m pip install --upgrade pip pytest pip-audit
-      - name: Audit runtime dependencies
+      - name: Audit identity runtime dependencies
         run: python -m pip_audit -r requirements-identity.txt
+      - name: Audit Google Cloud connector dependencies
+        run: python -m pip_audit -r requirements-google-cloud.txt
       - name: Run tests
         run: python -m pytest -q
