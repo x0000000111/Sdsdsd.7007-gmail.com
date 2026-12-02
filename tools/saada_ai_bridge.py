@@ -56,7 +56,7 @@ def call_openai():
             for part in item.get("content", []):
                 if part.get("type") == "output_text" and part.get("text"):
                     chunks.append(part["text"])
-        result = "\\n".join(chunks).strip()
+        result = "\n".join(chunks).strip()
         if not result:
             raise RuntimeError("Provider returned no text output")
         return {"status": "ok", "model": OPENAI_MODEL, "text": result}
@@ -77,7 +77,7 @@ def call_gemini():
         )
         candidates = data.get("candidates", [])
         parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-        result = "\\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
+        result = "\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
         if not result:
             raise RuntimeError("Provider returned no text output")
         return {"status": "ok", "model": GEMINI_MODEL, "text": result}
@@ -114,7 +114,7 @@ def main():
         "note": "Submitted prompt is intentionally excluded from the artifact.",
     }
     Path("saada-ai-bridge-results.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     for provider, result in results.items():
         print(f"{provider}: {result['status']}")
