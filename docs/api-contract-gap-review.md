@@ -17,10 +17,10 @@ Scope: compare `src/saada/api.py`, `tests/test_identity_api.py`, `contracts/open
 | Health | `GET /health` only | `/health/live`, `/health/ready` | Separate process liveness from bounded dependency readiness |
 | Identity | Reads `saada_role` from verified token claims | Bearer JWT plus server-side active membership | Resolve role and tenant from authoritative membership data; never trust request-supplied tenant/role |
 | Tenant context | No tenant resolution or RLS transaction context | Tenant-scoped access | Resolve membership before opening tenant-scoped repository transaction |
-| List tasks | Returns `{tasks: ...}`, owner-scoped SQLite repository | Returns `{items, next_cursor}`, bounded limit and cursor | Implement stable tenant-scoped pagination and exact envelope |
+| List tasks | Returns `{tasks: ...}`, owner-scoped SQLite repository | Returns `{items, next_cursor}`, bounded limit and cursor | PostgreSQL repository pagination exists; API adapter and real-DB cursor validation remain |
 | Create task | Requires client `task_id`; accepts only title; returns `{task: ...}` | Server-generated UUID; title/description/priority; returns `{item: ...}` | Strict schema validation and generated identifiers |
 | Idempotency | Not implemented in WSGI route | Required `Idempotency-Key` header | Integrate PostgreSQL reservation, fingerprint, replay, and conflict behavior |
-| Transitions | No transition route | `POST /v1/tasks/{task_id}/transitions` | Define and enforce a reviewed state-transition graph |
+| Transitions | No transition route | `POST /v1/tasks/{task_id}/transitions` | Pure state graph and PostgreSQL row-locked mutation/outbox/idempotency primitive now exist; API route and real-DB concurrency tests remain |
 | Audit | Separate audit-log calls around repository operations | Durable mutation + audit outbox atomicity | Use one transaction; do not report success if the durable outbox write failed |
 | Errors | Legacy error bodies omit required `request_id` | Contract error schema includes `error` and `request_id` | Add correlation/request ID and consistent status mapping |
 
@@ -30,7 +30,7 @@ Scope: compare `src/saada/api.py`, `tests/test_identity_api.py`, `contracts/open
 2. **No tenant is selected by the API.** The PostgreSQL repository requires explicit `tenant_id` and `subject_id`; these must originate from verified identity plus authoritative membership, never request JSON or a caller-controlled header.
 3. **RLS bootstrap remains unresolved.** The current membership policy itself requires tenant and subject transaction settings. Querying it through the normal tenant-scoped application role before resolving the tenant creates a circular dependency. Do not weaken the policy or grant broad table access to bypass it.
 4. **Audit is not atomic in the legacy route.** The SQLite audit log and repository mutation are separate operations. The PostgreSQL repository has an atomic task/outbox creation primitive, but the WSGI route does not call it.
-5. **Role matrix is incomplete for the target.** The policy module does not yet define a reviewed tenant-admin capability matrix or transition-specific permissions. Do not automatically grant tenant-admin broad access.
+5. **Legacy API authorization is still incompatible.** The policy module now defines transition permission for operator and tenant_admin while keeping security_reviewer read-only, but the WSGI API still trusts the legacy `saada_role` token claim and does not resolve authoritative tenant membership. Do not connect it to the PostgreSQL repository yet.
 6. **Readiness cannot claim database health yet.** There is no configured PostgreSQL readiness adapter or operational timeout policy in the current WSGI app.
 
 ## 4. Safe implementation sequence
@@ -61,7 +61,7 @@ Scope: compare `src/saada/api.py`, `tests/test_identity_api.py`, `contracts/open
 
 - This review is based on source files fetched from the named development branch.
 - No code, migration, runtime configuration, or cloud resource was changed by this review.
-- The current PostgreSQL repository contains task creation with audit outbox and optional idempotency support; it does not yet implement list pagination or task transitions.
+- The current PostgreSQL repository contains task creation, bounded keyset list pagination, and row-locked task transitions with audit outbox/idempotency primitives. These have only source-level and fake-DB test coverage; real PostgreSQL behavior is unverified.
 - No real PostgreSQL integration evidence, CI run, restore drill, cloud deployment, or production readiness evidence is established here.
 
 **Release decision remains NO-GO.** This document records the gap and safe next steps; it is not proof of implementation or test success.
