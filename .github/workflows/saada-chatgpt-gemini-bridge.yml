@@ -4,9 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       prompt:
-        description: "One prompt to send independently to both models (do not include secrets or sensitive personal data)"
+        description: "Non-sensitive prompt; do not include secrets or personal data"
         required: true
         type: string
+      enable_external_calls:
+        description: "Send this prompt to paid/third-party provider APIs (default OFF)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -26,6 +31,7 @@ jobs:
       - name: Run the two providers independently
         env:
           SAADA_PROMPT: ${{ inputs.prompt }}
+          SAADA_ENABLE_EXTERNAL_CALLS: ${{ inputs.enable_external_calls }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
@@ -38,4 +44,4 @@ jobs:
         with:
           name: saada-ai-bridge-results
           path: saada-ai-bridge-results.json
-          retention-days: 7
+          retention-days: 1
