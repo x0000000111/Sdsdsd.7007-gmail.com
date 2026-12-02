@@ -4,10 +4,19 @@ from .policy import is_allowed
 
 
 class SaadaApplication:
-    def __init__(self, repository, identity_verifier=None, identity_project_id=None):
+    def __init__(self, repository, identity_verifier=None, identity_project_id=None,
+                 audit_log=None):
         self.repository = repository
         self._identity_verifier = identity_verifier
         self._identity_project_id = identity_project_id
+        self._audit_log = audit_log
+
+    def _audit(self, claims, action, outcome):
+        if self._audit_log is not None:
+            self._audit_log.append(
+                actor=claims["sub"], action=action,
+                resource="/v1/tasks", outcome=outcome,
+            )
 
     def _response(self, start_response, status, payload):
         body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -43,18 +52,21 @@ class SaadaApplication:
         expected_issuer = "https://securetoken.google.com/" + str(expected_project)
         if (not expected_project or claims.get("iss") != expected_issuer
                 or claims.get("aud") != expected_project
-                or not isinstance(claims.get("sub"), str) or not claims.get("sub")):
+                or not isinstance(claims.get("sub"), str) or not claims.get("sub").strip()):
             return self._response(start_response, "401 Unauthorized", {"error": "identity_claims_invalid"})
         role = claims.get("saada_role")
-        if role not in {"reader", "operator", "security_reviewer"}:
+        if not isinstance(role, str) or role not in {"reader", "operator", "security_reviewer"}:
             return self._response(start_response, "403 Forbidden", {"error": "role_denied"})
 
         if method == "GET":
             if not is_allowed(role, "list_tasks"):
+                self._audit(claims, "list_tasks", "denied")
                 return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
+            self._audit(claims, "list_tasks", "authorized")
             return self._response(start_response, "200 OK", {"tasks": self.repository.list()})
 
         if not is_allowed(role, "create_task"):
+            self._audit(claims, "create_task", "denied")
             return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
         try:
             content_type = environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
@@ -79,6 +91,7 @@ class SaadaApplication:
                 raise ValueError("invalid_task_id")
             if not isinstance(title, str) or not title.strip() or len(title.strip()) > 200:
                 raise ValueError("invalid_title")
+            self._audit(claims, "create_task", "authorized")
             task = self.repository.create(task_id.strip(), title.strip())
             return self._response(start_response, "201 Created", {"task": task})
         except (ValueError, UnicodeError) as exc:
