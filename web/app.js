@@ -76,6 +76,7 @@
 
   // A task token is held only in this page's memory and is never persisted.
   let sessionToken = null;
+  let taskRequestController = null;
   const authForm = document.getElementById("task-auth-form");
   const tokenInput = document.getElementById("api-token");
   const taskMessage = document.getElementById("task-message");
@@ -83,7 +84,16 @@
   const clearToken = () => {
     sessionToken = null;
     tokenInput.value = "";
-    taskMessage.textContent = "تم مسح رمز الوصول من ذاكرة الصفحة.";
+    if (taskRequestController) {
+      taskRequestController.abort();
+      taskRequestController = null;
+    }
+    taskResults.replaceChildren();
+    const count = document.getElementById("metric-task-count");
+    const note = document.getElementById("metric-task-note");
+    if (count) count.textContent = "—";
+    if (note) note.textContent = "بانتظار جلب موثّق";
+    taskMessage.textContent = "تم مسح رمز الوصول وبيانات المهام من ذاكرة الصفحة.";
   };
   document.getElementById("clear-token").addEventListener("click", clearToken);
 
@@ -140,9 +150,11 @@
       taskMessage.textContent = "رمز الوصول غير صالح؛ يلزم 32 حرفاً على الأقل.";
       return;
     }
+    if (taskRequestController) taskRequestController.abort();
     sessionToken = supplied;
     taskMessage.textContent = "جارٍ جلب المهام من API المحلي…";
     const controller = new AbortController();
+    taskRequestController = controller;
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
       const response = await fetch("/v1/tasks", {
@@ -153,8 +165,9 @@
         signal: controller.signal
       });
       const payload = await response.json();
+      if (taskRequestController !== controller || sessionToken !== supplied) return;
       if (response.status === 401) {
-        clearToken();
+        sessionToken = null;
         throw new Error("رمز الوصول مرفوض. تحقق منه ثم حاول مجدداً.");
       }
       if (!response.ok) throw new Error(payload.message || ("HTTP " + response.status));
@@ -162,6 +175,7 @@
       renderTasks(payload.items);
       taskMessage.textContent = "تم جلب " + payload.items.length + " مهمة. وضع القراءة فقط مفعّل.";
     } catch (err) {
+      if (taskRequestController !== controller) return;
       const box = document.createElement("div");
       box.className = "task-error";
       box.textContent = err.name === "AbortError" ? "انتهت مهلة الاتصال بخادم SAADA." : err.message;
@@ -169,6 +183,7 @@
       if (err.name === "AbortError") taskMessage.textContent = "تعذر إكمال الطلب.";
     } finally {
       clearTimeout(timer);
+      if (taskRequestController === controller) taskRequestController = null;
     }
   });
 
