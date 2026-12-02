@@ -59,7 +59,7 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertIn('"/v1/tasks", "POST", data', js)
         self.assertIn('"/v1/tasks/" + encodeURIComponent(taskId) + "/transitions"', js)
         for state in ("pending", "in_progress", "blocked", "completed", "cancelled"):
-            self.assertIn('"' + state + '"', js)
+            self.assertIn(state + ':', js)
         self.assertIn('button.dataset.taskId = task.task_id', js)
         self.assertIn('button.dataset.nextState = nextState', js)
         self.assertIn('credentials: "same-origin"', js)
