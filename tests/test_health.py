@@ -27,6 +27,49 @@ class DatabaseHealthTests(unittest.TestCase):
             self.assertEqual(report.schema_version, 7)
             self.assertGreater(report.database_size_bytes, 0)
 
+    def test_health_check_observes_committed_wal_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "wal-health.sqlite3"
+            writer = sqlite3.connect(path)
+            try:
+                writer.execute("PRAGMA journal_mode=WAL")
+                writer.execute("PRAGMA wal_autocheckpoint=0")
+                writer.execute("PRAGMA user_version=11")
+                writer.execute("CREATE TABLE records (marker TEXT PRIMARY KEY)")
+                writer.commit()
+                sentinel = "health-wal-sentinel-91ac2d"
+                writer.execute("INSERT INTO records VALUES (?)", (sentinel,))
+                writer.commit()
+
+                wal_path = Path(str(path) + "-wal")
+                self.assertTrue(wal_path.exists(), "test requires an active WAL file")
+                self.assertGreater(wal_path.stat().st_size, 0)
+
+                report = check_database(path)
+                self.assertTrue(report.healthy)
+                self.assertEqual(report.schema_version, 11)
+
+                # Confirm the same pinned read-only SQLite URI can see the
+                # committed WAL row that health diagnostics are expected to inspect.
+                parent_fd, database_fd, uri = health.open_existing_file(path)
+                try:
+                    reader = sqlite3.connect(uri, uri=True)
+                    try:
+                        self.assertEqual(
+                            reader.execute(
+                                "SELECT marker FROM records WHERE marker = ?",
+                                (sentinel,),
+                            ).fetchone(),
+                            (sentinel,),
+                        )
+                    finally:
+                        reader.close()
+                finally:
+                    os.close(database_fd)
+                    os.close(parent_fd)
+            finally:
+                writer.close()
+
     def test_missing_symlink_file_and_symlinked_parent_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
