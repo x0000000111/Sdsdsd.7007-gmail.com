@@ -46,6 +46,10 @@ class FakeConnection:
         self.statements = []
         self.committed = False
         self.rolled_back = False
+        self.closed = False
+
+    def close(self):
+        self.closed = True
 
     def __enter__(self):
         return self
@@ -83,6 +87,7 @@ class IdempotencyTests(unittest.TestCase):
         self.assertTrue(any("INSERT INTO audit_outbox" in s for s in sql))
         self.assertTrue(any("UPDATE idempotency_keys" in s for s in sql))
         self.assertTrue(connection.committed)
+        self.assertTrue(connection.closed)
 
     def test_matching_retry_returns_stored_response_without_new_task(self):
         stored = {"id": "task-original", "state": "queued"}
@@ -121,6 +126,7 @@ class IdempotencyTests(unittest.TestCase):
             )
         self.assertTrue(connection.rolled_back)
         self.assertFalse(connection.committed)
+        self.assertTrue(connection.closed)
 
     def test_rejects_short_idempotency_key_before_opening_connection(self):
         opened = []
