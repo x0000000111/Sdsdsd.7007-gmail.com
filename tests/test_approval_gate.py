@@ -53,6 +53,51 @@ class ApprovalGateTests(unittest.TestCase):
                         expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
         store.close()
 
+    def test_expired_approval_cannot_be_consumed(self):
+        store = ApprovalStore()
+        try:
+            approval = store.issue(
+                subject="svc-1", action="deploy", resource="staging",
+                approved_by="reviewer-1",
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2),
+            )
+            with store._lock:
+                store.db.execute(
+                    "UPDATE approvals SET expires_at=? WHERE approval_id=?",
+                    ((datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+                     approval.approval_id),
+                )
+                store.db.commit()
+            self.assertFalse(store.consume(
+                approval.approval_id, subject="svc-1", action="deploy",
+                resource="staging", approved_by="reviewer-1",
+            ))
+        finally:
+            store.close()
+
+    def test_approval_cannot_be_consumed_for_another_subject_or_action(self):
+        store = ApprovalStore()
+        try:
+            approval = store.issue(
+                subject="svc-1", action="deploy", resource="staging",
+                approved_by="reviewer-1",
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2),
+            )
+            self.assertFalse(store.consume(
+                approval.approval_id, subject="svc-2", action="deploy",
+                resource="staging", approved_by="reviewer-1",
+            ))
+            self.assertFalse(store.consume(
+                approval.approval_id, subject="svc-1", action="delete_data",
+                resource="staging", approved_by="reviewer-1",
+            ))
+            self.assertTrue(store.consume(
+                approval.approval_id, subject="svc-1", action="deploy",
+                resource="staging", approved_by="reviewer-1",
+            ))
+        finally:
+            store.close()
+
     def test_self_approval_is_rejected_at_issue(self):
         store = ApprovalStore()
         with self.assertRaisesRegex(ValueError, "self_approval_forbidden"):
