@@ -54,6 +54,37 @@ class SecurityCoreTests(unittest.TestCase):
         self.assertTrue(audit.verify())
         audit.close()
 
+    def test_audit_verification_detects_event_tampering(self):
+        audit = AuditLog()
+        try:
+            audit.append(actor="user-1", action="inspect", resource="repo", outcome="allowed")
+            audit.append(actor="user-2", action="read", resource="tasks", outcome="allowed")
+            self.assertTrue(audit.verify())
+            with audit._lock:
+                audit.db.execute(
+                    "UPDATE audit_events SET outcome=? WHERE seq=1", ("forged",)
+                )
+                audit.db.commit()
+            self.assertFalse(audit.verify())
+        finally:
+            audit.close()
+
+    def test_audit_verification_detects_removed_middle_event(self):
+        audit = AuditLog()
+        try:
+            for index in range(3):
+                audit.append(
+                    actor=f"user-{index}", action="inspect",
+                    resource="repo", outcome="allowed"
+                )
+            self.assertTrue(audit.verify())
+            with audit._lock:
+                audit.db.execute("DELETE FROM audit_events WHERE seq=2")
+                audit.db.commit()
+            self.assertFalse(audit.verify())
+        finally:
+            audit.close()
+
     def test_audit_chain_remains_valid_under_concurrent_appends(self):
         audit = AuditLog()
         with ThreadPoolExecutor(max_workers=8) as pool:
