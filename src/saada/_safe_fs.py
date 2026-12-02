@@ -83,7 +83,7 @@ def open_existing_file(path: str | Path) -> tuple[int, int, str]:
     try:
         file_fd = os.open(
             name,
-            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0),
             dir_fd=parent_fd,
         )
         if not stat.S_ISREG(os.fstat(file_fd).st_mode):
