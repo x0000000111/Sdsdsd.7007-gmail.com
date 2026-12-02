@@ -33,7 +33,7 @@ jobs:
         run: |
           python -m venv .venv-smoke
           .venv-smoke/bin/python -m pip install --no-deps dist/*.whl
-          .venv-smoke/bin/python -c "import saada; import saada.api; import saada.backup; import saada.health; print('SAADA wheel import OK')"
+          .venv-smoke/bin/python -c "import saada; import saada.api; import saada.backup; import saada.health; import saada.runtime; print('SAADA wheel import OK')"
       - name: Retain build artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
