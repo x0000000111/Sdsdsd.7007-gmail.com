@@ -11,7 +11,7 @@ ROLE_ACTIONS = {
     }),
     "tenant_admin": frozenset({
         "status", "list_tasks", "get_task", "inspect",
-        "create_task", "transition_task", "manage_memberships",
+        "create_task", "transition_task",
     }),
 }
 
