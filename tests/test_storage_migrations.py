@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from saada.storage import TaskRepository
@@ -31,6 +32,36 @@ class TaskRepositoryMigrationTests(unittest.TestCase):
 
                 with self.assertRaisesRegex(ValueError, "backup_destination_is_source"):
                     repository.backup_to(database)
+            finally:
+                repository.close()
+
+    def test_backup_captures_all_completed_concurrent_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "source.sqlite3"
+            backup = Path(directory) / "backup.sqlite3"
+            repository = TaskRepository(str(database))
+            try:
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    list(pool.map(
+                        lambda index: repository.create(
+                            "user-a", f"task-{index}", f"title-{index}"
+                        ),
+                        range(40),
+                    ))
+                repository.backup_to(backup)
+                restored = sqlite3.connect(backup)
+                try:
+                    self.assertEqual(
+                        restored.execute("PRAGMA integrity_check").fetchone()[0], "ok"
+                    )
+                    self.assertEqual(
+                        restored.execute(
+                            "SELECT COUNT(*) FROM tasks WHERE owner_id='user-a'"
+                        ).fetchone()[0],
+                        40,
+                    )
+                finally:
+                    restored.close()
             finally:
                 repository.close()
 
