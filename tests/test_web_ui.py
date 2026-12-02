@@ -41,8 +41,8 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertIn('type="password"', html)
         self.assertIn('id="clear-token"', html)
         self.assertIn('id="task-create-form"', html)
-        self.assertIn('fetch("/v1/tasks"', js)
-        self.assertIn('method: "GET"', js)
+        self.assertIn('apiCall("/v1/tasks", "GET")', js)
+        self.assertIn('method, credentials: "same-origin"', js)
         self.assertIn('"Authorization": "Bearer " + sessionToken', js)
         self.assertIn('sessionToken = null', js)
         self.assertNotRegex(js, r'\\b(localStorage|sessionStorage|indexedDB)\\b')
@@ -71,7 +71,7 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertIn("taskRequestController.abort()", js)
         self.assertIn("taskResults.replaceChildren()", js)
         self.assertIn('count.textContent = "—"', js)
-        self.assertIn("taskRequestController !== controller", js)
+        self.assertIn("taskRequestController === controller", js)
 
     def test_overview_task_metric_is_bound_to_verified_task_fetch(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
