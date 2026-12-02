@@ -1,0 +1,34 @@
+[Unit]
+Description=SAADA supervised application service
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=saada
+Group=saada
+WorkingDirectory=/opt/saada
+EnvironmentFile=/etc/saada/saada.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/saada/venv/bin/gunicorn --bind 127.0.0.1:8080 --workers 2 --threads 4 --timeout 30 --graceful-timeout 20 --access-logfile - --error-logfile - saada.wsgi:application
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=30
+TimeoutStopSec=30
+KillSignal=SIGTERM
+LimitNOFILE=4096
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/saada
+
+[Install]
+WantedBy=multi-user.target
