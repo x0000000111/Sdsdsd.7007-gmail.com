@@ -1,0 +1,26 @@
+name: SAADA CI
+
+on:
+  push:
+    branches: ["main", "feat/**", "security-hardening"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install test and dependency audit tools
+        run: python -m pip install --upgrade pip pytest pip-audit
+      - name: Audit runtime dependencies
+        run: python -m pip_audit -r requirements-identity.txt
+      - name: Run tests
+        run: python -m pytest -q

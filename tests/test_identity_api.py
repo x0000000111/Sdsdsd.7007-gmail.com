@@ -5,6 +5,7 @@ import json
 import unittest
 
 from saada.api import SaadaApplication
+from saada.audit import AuditLog
 from saada.storage import TaskRepository
 
 
@@ -26,13 +27,16 @@ class FakeVerifiedToken:
 class IdentityApiTests(unittest.TestCase):
     def setUp(self):
         self.repository = TaskRepository(":memory:")
+        self.audit = AuditLog()
         self.app = SaadaApplication(
             self.repository,
             identity_verifier=FakeVerifiedToken("operator"),
             identity_project_id="test-project",
+            audit_log=self.audit,
         )
 
     def tearDown(self):
+        self.audit.close()
         self.repository.close()
 
     def request(self, method, path, data=None, token="verified-test-token"):
