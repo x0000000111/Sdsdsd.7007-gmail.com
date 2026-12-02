@@ -15,6 +15,10 @@ class ApprovalGateTests(unittest.TestCase):
         denied = gate.authorize(role="operator", subject="svc-1", action="deploy",
                                 resource="staging", approval_id=approval.approval_id)
         self.assertFalse(denied.allowed)
+        wrong_resource = gate.authorize(role="security_reviewer", subject="svc-1",
+                                        action="deploy", resource="production",
+                                        approval_id=approval.approval_id)
+        self.assertFalse(wrong_resource.allowed)
         allowed = gate.authorize(role="security_reviewer", subject="svc-1",
                                  action="deploy", resource="staging",
                                  approval_id=approval.approval_id)
@@ -23,6 +27,29 @@ class ApprovalGateTests(unittest.TestCase):
                                 action="deploy", resource="staging",
                                 approval_id=approval.approval_id)
         self.assertFalse(replay.allowed)
+        store.close()
+
+    def test_expired_approval_cannot_be_issued(self):
+        store = ApprovalStore()
+        with self.assertRaisesRegex(ValueError, "approval_expiry_must_be_in_future"):
+            store.issue(subject="svc-1", action="deploy", resource="staging",
+                        approved_by="human-1",
+                        expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
+        store.close()
+
+    def test_self_approval_is_rejected_at_issue(self):
+        store = ApprovalStore()
+        with self.assertRaisesRegex(ValueError, "self_approval_forbidden"):
+            store.issue(subject="same", action="deploy", resource="staging",
+                        approved_by="same",
+                        expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
+        store.close()
+
+    def test_naive_expiry_is_rejected(self):
+        store = ApprovalStore()
+        with self.assertRaisesRegex(ValueError, "timezone_aware_expiry_required"):
+            store.issue(subject="svc-1", action="deploy", resource="staging",
+                        approved_by="human-1", expires_at=datetime.now())
         store.close()
 
 
