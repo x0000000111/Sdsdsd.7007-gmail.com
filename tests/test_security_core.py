@@ -53,11 +53,9 @@ class SecurityCoreTests(unittest.TestCase):
             audit.db.execute("UPDATE audit_events SET outcome='rewritten'")
             audit.db.commit()
             self.assertFalse(audit.verify())
-            wrong_key = AuditLog(integrity_key=b"x" * 32)
-            try:
-                self.assertFalse(wrong_key.verify())
-            finally:
-                wrong_key.close()
+            audit._integrity_key = b"x" * 32
+            self.assertFalse(audit.verify())
+            audit._integrity_key = key
         finally:
             audit.close()
 
