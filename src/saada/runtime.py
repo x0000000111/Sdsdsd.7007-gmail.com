@@ -19,8 +19,10 @@ def _private_directory(raw_path: str) -> Path:
     if not isinstance(raw_path, str) or not raw_path.strip():
         raise RuntimeError("SAADA_DATA_DIR_required")
     path = Path(raw_path).expanduser()
+    if not path.is_absolute():
+        raise RuntimeError("SAADA_DATA_DIR_must_be_absolute")
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if path.is_symlink() or not path.is_dir():
+    if path.is_symlink() or path.resolve() != path or not path.is_dir():
         raise RuntimeError("SAADA_DATA_DIR_must_be_a_real_directory")
     mode = stat.S_IMODE(path.stat().st_mode)
     if mode & 0o077:
