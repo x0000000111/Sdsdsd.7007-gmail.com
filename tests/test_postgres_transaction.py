@@ -39,16 +39,17 @@ class FakeConnection:
 
 
 class TenantTransactionTests(unittest.TestCase):
-    def test_sets_normalized_context_transaction_locally(self):
+    def test_sets_normalized_tenant_and_preserves_opaque_subject(self):
         connection = FakeConnection()
         tenant_id = str(uuid4()).upper()
+        subject = "  subject-7  "
 
-        with tenant_transaction(connection, tenant_id, "  subject-7  ") as cursor:
+        with tenant_transaction(connection, tenant_id, subject) as cursor:
             self.assertIs(cursor, connection.cursor_instance)
             statement, parameters = connection.executed[0]
             self.assertIn("set_config('app.tenant_id', %s, true)", statement)
             self.assertIn("set_config('app.subject_id', %s, true)", statement)
-            self.assertEqual(parameters, (tenant_id.lower(), "subject-7"))
+            self.assertEqual(parameters, (tenant_id.lower(), subject))
             self.assertFalse(connection.committed)
 
         self.assertTrue(connection.committed)
@@ -57,22 +58,18 @@ class TenantTransactionTests(unittest.TestCase):
 
     def test_rolls_back_and_closes_cursor_when_work_fails(self):
         connection = FakeConnection()
-
         with self.assertRaisesRegex(RuntimeError, "operation failed"):
             with tenant_transaction(connection, str(uuid4()), "subject-1"):
                 raise RuntimeError("operation failed")
-
         self.assertTrue(connection.rolled_back)
         self.assertFalse(connection.committed)
         self.assertTrue(connection.cursor_instance.closed)
 
     def test_rejects_invalid_tenant_before_opening_transaction(self):
         connection = FakeConnection()
-
         with self.assertRaisesRegex(ValueError, "invalid_tenant_id"):
             with tenant_transaction(connection, "not-a-uuid", "subject-1"):
                 self.fail("transaction must not start")
-
         self.assertEqual(connection.executed, [])
         self.assertIsNone(connection.cursor_instance)
 

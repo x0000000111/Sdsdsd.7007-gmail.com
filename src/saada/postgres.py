@@ -16,10 +16,10 @@ def _validated_context(tenant_id, subject_id):
 
     if not isinstance(subject_id, str):
         raise ValueError("invalid_subject_id")
-    normalized_subject = subject_id.strip()
-    if not normalized_subject or len(normalized_subject) > 256:
+    if not subject_id.strip() or len(subject_id) > 256:
         raise ValueError("invalid_subject_id")
-    return normalized_tenant, normalized_subject
+    # Subject identifiers are opaque; preserve the exact verified claim.
+    return normalized_tenant, subject_id
 
 
 @contextmanager
