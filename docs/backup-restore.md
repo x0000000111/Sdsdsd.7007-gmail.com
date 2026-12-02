@@ -17,6 +17,26 @@ hard-link creation, so an existing file is never overwritten. The parent
 directory must already exist. Keep the returned digest in a separately
 protected record and verify it during restore.
 
+## Filesystem security model
+
+- Requires Linux, `/proc/self/fd`, `O_NOFOLLOW`, `O_DIRECTORY`, and
+  descriptor-relative filesystem operations. Unsupported platforms fail
+  closed; there is no pathname-only fallback.
+- Every parent component is opened relative to an already-open directory
+  descriptor without following symlinks. SQLite reads from a proc-fd path to
+  the already-open database descriptor, preserving the selected inode if the
+  caller-visible path is renamed or replaced.
+- Temporary output is created relative to the pinned destination directory,
+  opened with exclusive/no-follow flags, and published from its open file
+  descriptor with no-overwrite hard-link semantics. The file and parent
+  directory are fsynced.
+- Group/other-writable non-sticky destination parents are rejected. Sticky
+  directories such as `/tmp` are supported. Processes running under the same
+  uid are considered within the trusted local security boundary.
+- These guarantees depend on Linux procfs and filesystem hard-link/fsync
+  semantics. Filesystems with unusual semantics may reject operations; such
+  failures are surfaced rather than falling back to unsafe path operations.
+
 ## Operational limits
 
 - No scheduler, daemon, network, cloud, external API, or background worker.
