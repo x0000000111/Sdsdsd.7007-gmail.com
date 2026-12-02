@@ -48,6 +48,20 @@ class BackupRestoreTests(unittest.TestCase):
                 restore_database(backup_path, destination, expected_sha256="0" * 64)
             self.assertFalse(destination.exists())
 
+    def test_restore_rejects_group_or_other_writable_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.sqlite3"
+            with sqlite3.connect(source) as connection:
+                connection.execute("CREATE TABLE t (value INTEGER)")
+            backup_path = root / "backup.sqlite3"
+            digest = backup_database(source, backup_path)
+            backup_path.chmod(0o666)
+            destination = root / "restored.sqlite3"
+            with self.assertRaises(BackupError):
+                restore_database(backup_path, destination, expected_sha256=digest)
+            self.assertFalse(destination.exists())
+
     def test_destinations_are_never_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
