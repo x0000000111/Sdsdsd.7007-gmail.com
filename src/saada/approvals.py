@@ -41,12 +41,13 @@ class ApprovalStore:
             self.db.commit()
         return SimpleNamespace(approval_id=approval_id)
 
-    def consume(self, approval_id, *, subject, action, resource):
+    def consume(self, approval_id, *, subject, action, resource, approved_by):
         if not all(isinstance(v, str) and v.strip() for v in
-                   (approval_id, subject, action, resource)):
+                   (approval_id, subject, action, resource, approved_by)):
             return False
-        approval_id, subject, action, resource = (
-            value.strip() for value in (approval_id, subject, action, resource)
+        approval_id, subject, action, resource, approved_by = (
+            value.strip() for value in
+            (approval_id, subject, action, resource, approved_by)
         )
         now = datetime.now(timezone.utc).isoformat()
         with self._lock:
@@ -54,8 +55,9 @@ class ApprovalStore:
             try:
                 row = self.db.execute("""SELECT approval_id FROM approvals
                     WHERE approval_id=? AND subject=? AND action=? AND resource=?
-                    AND approved_by<>subject AND expires_at>? AND consumed=0""",
-                    (approval_id, subject, action, resource, now)).fetchone()
+                    AND approved_by=? AND approved_by<>subject
+                    AND expires_at>? AND consumed=0""",
+                    (approval_id, subject, action, resource, approved_by, now)).fetchone()
                 if row is None:
                     self.db.rollback()
                     return False
