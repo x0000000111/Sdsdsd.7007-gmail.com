@@ -19,6 +19,7 @@
     if (b) showView(b.dataset.view);
   });
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showView(b.dataset.go)));
+
   const log = document.getElementById("terminal-log");
   const input = document.getElementById("console-input");
   const form = document.getElementById("console-form");
@@ -31,7 +32,7 @@
   };
   const responses = {
     help: ["أوامر الواجهة المتاحة:", "help     — عرض هذه المساعدة", "status   — حالة الواجهة والاتصال", "modules  — عرض أقسام SAADA", "clear    — مسح شاشة Console", "هذه الأوامر محلية للواجهة فقط."],
-    status: ["UI: ready", "Engine: not connected", "Database: not connected", "Agents: 0 running (roles are design-only)", "External actions: disabled", "24/7 runtime: not verified"],
+    status: ["UI: ready", "API: local WSGI endpoint available when server is started", "Agents: roles are design-only", "External actions: disabled", "24/7 runtime: not verified"],
     modules: ["overview · tasks · agents · knowledge", "forge · security · operations · console"],
   };
   form.addEventListener("submit", e => {
@@ -44,28 +45,147 @@
     if (Object.hasOwn(responses, command)) responses[command].forEach(line => append(line, "terminal-muted"));
     else append("أمر غير معروف. اكتب help لعرض الأوامر.", "terminal-muted");
   });
+
   async function checkHealth() {
     const label = document.getElementById("connection-label");
     const out = document.getElementById("health-output");
     out.hidden = false;
-    out.textContent = "محاولة فحص GET /health على نفس مصدر الواجهة…";
+    out.textContent = "فحص GET /health على خادم SAADA المحلي…";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2500);
-      const response = await fetch("/health", { method: "GET", credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" }, signal: controller.signal });
-      clearTimeout(timeout);
+      const response = await fetch("/health", {
+        method: "GET", credentials: "same-origin", cache: "no-store",
+        headers: { "Accept": "application/json" }, signal: controller.signal
+      });
       if (!response.ok) throw new Error("HTTP " + response.status);
       const data = await response.json();
-      label.textContent = "تم الوصول إلى /health";
+      label.textContent = "محرك SAADA متاح";
       label.parentElement.querySelector(".dot").className = "dot green";
       out.textContent = "استجابة /health:\n" + JSON.stringify(data, null, 2);
     } catch (err) {
       label.textContent = "غير متصلة بالمحرك";
       label.parentElement.querySelector(".dot").className = "dot amber";
-      out.textContent = "لم يتم تأكيد اتصال بمحرك SAADA. " + (err.name === "AbortError" ? "انتهت مهلة الفحص." : err.message) + "\nلم تُرسل أي بيانات إلى خدمة خارجية.";
+      out.textContent = "لم يتم تأكيد اتصال بمحرك SAADA. " + (err.name === "AbortError" ? "انتهت مهلة الفحص." : err.message);
+    } finally {
+      clearTimeout(timer);
     }
   }
   document.getElementById("health-btn").addEventListener("click", checkHealth);
   document.getElementById("refresh-btn").addEventListener("click", checkHealth);
-  // The UI never stores credentials, sends commands to a shell, or performs external writes.
+
+  // A task token is held only in this page's memory and is never persisted.
+  let sessionToken = null;
+  let taskRequestController = null;
+  const authForm = document.getElementById("task-auth-form");
+  const tokenInput = document.getElementById("api-token");
+  const taskMessage = document.getElementById("task-message");
+  const taskResults = document.getElementById("task-results");
+  const clearToken = () => {
+    sessionToken = null;
+    tokenInput.value = "";
+    if (taskRequestController) {
+      taskRequestController.abort();
+      taskRequestController = null;
+    }
+    taskResults.replaceChildren();
+    const count = document.getElementById("metric-task-count");
+    const note = document.getElementById("metric-task-note");
+    if (count) count.textContent = "—";
+    if (note) note.textContent = "بانتظار جلب موثّق";
+    taskMessage.textContent = "تم مسح رمز الوصول وبيانات المهام من ذاكرة الصفحة.";
+  };
+  document.getElementById("clear-token").addEventListener("click", clearToken);
+
+  function renderTasks(items) {
+    taskResults.replaceChildren();
+    const count = document.getElementById("metric-task-count");
+    const note = document.getElementById("metric-task-note");
+    if (count) count.textContent = String(items.length);
+    if (note) note.textContent = "آخر جلب موثّق من قاعدة المهام";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "task-empty";
+      empty.textContent = "لا توجد مهام مسجلة في قاعدة البيانات حالياً.";
+      taskResults.appendChild(empty);
+      return;
+    }
+    const table = document.createElement("table");
+    table.className = "task-table";
+    const head = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    ["المعرّف", "المهمة", "الحالة", "الأولوية"].forEach(label => {
+      const th = document.createElement("th");
+      th.textContent = label;
+      headerRow.appendChild(th);
+    });
+    head.appendChild(headerRow);
+    table.appendChild(head);
+    const body = document.createElement("tbody");
+    for (const task of items) {
+      const row = document.createElement("tr");
+      for (const value of [task.task_id, task.title, task.state, String(task.priority)]) {
+        const cell = document.createElement("td");
+        if (value === task.state) {
+          const state = document.createElement("span");
+          state.className = "task-state";
+          state.textContent = value;
+          cell.appendChild(state);
+        } else {
+          cell.textContent = value == null ? "" : String(value);
+        }
+        row.appendChild(cell);
+      }
+      body.appendChild(row);
+    }
+    table.appendChild(body);
+    taskResults.appendChild(table);
+  }
+
+  authForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const supplied = tokenInput.value;
+    tokenInput.value = "";
+    if (typeof supplied !== "string" || supplied.length < 32) {
+      taskMessage.textContent = "رمز الوصول غير صالح؛ يلزم 32 حرفاً على الأقل.";
+      return;
+    }
+    if (taskRequestController) taskRequestController.abort();
+    sessionToken = supplied;
+    taskMessage.textContent = "جارٍ جلب المهام من API المحلي…";
+    const controller = new AbortController();
+    taskRequestController = controller;
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await fetch("/v1/tasks", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Accept": "application/json", "Authorization": "Bearer " + sessionToken },
+        signal: controller.signal
+      });
+      const payload = await response.json();
+      if (taskRequestController !== controller || sessionToken !== supplied) return;
+      if (response.status === 401) {
+        sessionToken = null;
+        throw new Error("رمز الوصول مرفوض. تحقق منه ثم حاول مجدداً.");
+      }
+      if (!response.ok) throw new Error(payload.message || ("HTTP " + response.status));
+      if (!payload || !Array.isArray(payload.items)) throw new Error("صيغة استجابة المهام غير متوقعة.");
+      renderTasks(payload.items);
+      taskMessage.textContent = "تم جلب " + payload.items.length + " مهمة. وضع القراءة فقط مفعّل.";
+    } catch (err) {
+      if (taskRequestController !== controller) return;
+      const box = document.createElement("div");
+      box.className = "task-error";
+      box.textContent = err.name === "AbortError" ? "انتهت مهلة الاتصال بخادم SAADA." : err.message;
+      taskResults.replaceChildren(box);
+      if (err.name === "AbortError") taskMessage.textContent = "تعذر إكمال الطلب.";
+    } finally {
+      clearTimeout(timer);
+      if (taskRequestController === controller) taskRequestController = null;
+    }
+  });
+
+  // No browser storage, shell execution, third-party requests, or API writes.
 })();

@@ -35,5 +35,32 @@ class DashboardAssetTests(unittest.TestCase):
                 self.assertNotRegex(content, r'https?://(fonts\.googleapis\.com|www\.googletagmanager\.com|www\.google-analytics\.com)')
 
 
+    def test_task_panel_uses_ephemeral_token_for_read_only_api(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn('type="password"', html)
+        self.assertIn('id="clear-token"', html)
+        self.assertIn('fetch("/v1/tasks"', js)
+        self.assertIn('method: "GET"', js)
+        self.assertIn('"Authorization": "Bearer " + sessionToken', js)
+        self.assertIn('sessionToken = null', js)
+        self.assertNotRegex(js, r'\\b(localStorage|sessionStorage|indexedDB)\\b')
+        self.assertNotIn('fetch("/v1/tasks", { method: "POST"', js)
+
+    def test_clear_token_aborts_pending_read_and_clears_rendered_task_data(self):
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn("let taskRequestController = null", js)
+        self.assertIn("taskRequestController.abort()", js)
+        self.assertIn("taskResults.replaceChildren()", js)
+        self.assertIn('count.textContent = "—"', js)
+        self.assertIn("taskRequestController !== controller", js)
+
+    def test_overview_task_metric_is_bound_to_verified_task_fetch(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="metric-task-count"', html)
+        self.assertIn('count.textContent = String(items.length)', js)
+        self.assertIn('note.textContent = "آخر جلب موثّق من قاعدة المهام"', js)
+
 if __name__ == "__main__":
     unittest.main()
