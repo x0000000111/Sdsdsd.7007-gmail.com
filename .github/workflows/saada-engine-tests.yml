@@ -1,0 +1,27 @@
+name: SAADA internal engine tests
+
+on:
+  push:
+    branches:
+      - ops/supervised-runtime-foundation-2026-12-02
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and test runner
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . pytest
+      - name: Run test suite
+        run: python -m pytest -q
