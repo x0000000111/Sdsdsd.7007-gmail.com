@@ -1,0 +1,38 @@
+# SAADA local automation checks catalog
+
+Status: READ-ONLY LOCAL TOOLS — scripts are committed but have not been executed in this environment.
+Branch: `saada/implementation-hardening-2026-12-03`
+
+## Available checks
+
+### Repository preflight
+`python3 scripts/saada_preflight.py --root .`
+
+Checks required repository files and selected migration security markers. It uses only Python's standard library and reads repository files only.
+
+### API contract drift audit
+`python3 scripts/saada_contract_audit.py --root .`
+
+Compares OpenAPI path declarations with literal route checks in the WSGI API and tests for selected contract features (health/readiness, transitions, response envelope, idempotency header, and membership resolver integration). It is intentionally a narrow static audit, not a full OpenAPI validator.
+
+## Suggested manual invocation
+
+```sh
+python3 scripts/saada_preflight.py --root .
+python3 scripts/saada_contract_audit.py --root .
+```
+
+Run from a trusted local checkout. No package installation is needed. Review the JSON output and retain it only if it contains no secrets or private data.
+
+## Expected current finding
+
+Source review already indicates that the legacy WSGI API does not yet implement the canonical OpenAPI contract: it exposes a legacy health route and task list envelope, while the contract declares liveness/readiness, cursor pagination, idempotency, and task transitions. The static audit should surface these as gaps, but its output must be confirmed by running it locally.
+
+## Safety and limitations
+
+- No GitHub Actions workflow is triggered.
+- No background schedule is configured.
+- No database, cloud, identity provider, or external API is contacted.
+- No source files are modified by either script.
+- These scripts do not execute tests and cannot certify RLS, identity verification, concurrency, backups, or restore.
+- A detected gap is a review signal, not an automatically authorized code change.
