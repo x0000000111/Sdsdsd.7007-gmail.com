@@ -1,5 +1,10 @@
 # SAADA Internal Engine
 
+## Cloud-native rebuild
+
+The proposed production architecture and gated implementation sequence are documented in [the cloud-native rebuild ADR](docs/cloud-native-rebuild-architecture.md). This is a design baseline, not a claim that cloud infrastructure has been provisioned or deployed.
+
+
 SAADA is a read-only-by-default orchestration foundation. Version 0.2.0 adds an authenticated WSGI task API, fail-closed role checks, scoped single-use approvals, a verifiable local audit chain, an optional Firebase Identity Platform verifier, and a connector contract that rejects writes.
 
 ## Development
