@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Run one user-supplied prompt against OpenAI and Gemini; no persistent credentials."""
+"""Optional, manually approved calls to OpenAI and Gemini; disabled by default."""
 import concurrent.futures
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -10,27 +11,40 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROMPT = os.environ.get("SAADA_PROMPT", "").strip()
+ENABLED = os.environ.get("SAADA_ENABLE_EXTERNAL_CALLS", "").lower() == "true"
 OPENAI_KEY = os.environ.get("OPENAI_API_KEY", "")
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-TIMEOUT = 45
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL") or "gpt-4.1-mini"
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash"
+TIMEOUT = 30
+MAX_RESPONSE_BYTES = 1_000_000
+MODEL_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+
 
 def post_json(url, headers, payload):
     data = json.dumps(payload).encode("utf-8")
-    request = urllib.request.Request(url, data=data, headers={**headers, "Content-Type": "application/json"}, method="POST")
+    request = urllib.request.Request(
+        url, data=data,
+        headers={**headers, "Content-Type": "application/json"},
+        method="POST",
+    )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            return json.loads(response.read().decode("utf-8"))
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("Provider response exceeded the size limit")
+            return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        # Do not print response bodies or request headers; keep credentials out of logs.
         raise RuntimeError(f"Provider returned HTTP {exc.code}") from None
     except (urllib.error.URLError, TimeoutError):
         raise RuntimeError("Provider request failed or timed out") from None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise RuntimeError("Provider returned an invalid response") from None
+
 
 def call_openai():
     if not OPENAI_KEY:
-        return {"status": "skipped", "reason": "OPENAI_API_KEY secret is not configured"}
+        return {"status": "skipped", "reason": "OPENAI_API_KEY is not configured"}
     try:
         data = post_json(
             "https://api.openai.com/v1/responses",
@@ -42,16 +56,17 @@ def call_openai():
             for part in item.get("content", []):
                 if part.get("type") == "output_text" and part.get("text"):
                     chunks.append(part["text"])
-        text = "\n".join(chunks).strip()
-        if not text:
+        result = "\\n".join(chunks).strip()
+        if not result:
             raise RuntimeError("Provider returned no text output")
-        return {"status": "ok", "model": OPENAI_MODEL, "text": text}
-    except Exception as exc:
+        return {"status": "ok", "model": OPENAI_MODEL, "text": result}
+    except (RuntimeError, KeyError, TypeError, ValueError) as exc:
         return {"status": "error", "reason": str(exc)}
+
 
 def call_gemini():
     if not GEMINI_KEY:
-        return {"status": "skipped", "reason": "GEMINI_API_KEY secret is not configured"}
+        return {"status": "skipped", "reason": "GEMINI_API_KEY is not configured"}
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
         data = post_json(
@@ -62,12 +77,13 @@ def call_gemini():
         )
         candidates = data.get("candidates", [])
         parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-        text = "\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
-        if not text:
+        result = "\\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
+        if not result:
             raise RuntimeError("Provider returned no text output")
-        return {"status": "ok", "model": GEMINI_MODEL, "text": text}
-    except Exception as exc:
+        return {"status": "ok", "model": GEMINI_MODEL, "text": result}
+    except (RuntimeError, KeyError, TypeError, ValueError) as exc:
         return {"status": "error", "reason": str(exc)}
+
 
 def main():
     if not PROMPT:
@@ -76,27 +92,36 @@ def main():
     if len(PROMPT) > 8000:
         print("Prompt exceeds the 8000-character safety limit", file=sys.stderr)
         return 2
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        openai_future = pool.submit(call_openai)
-        gemini_future = pool.submit(call_gemini)
-        results = {"openai": openai_future.result(), "gemini": gemini_future.result()}
+    if not MODEL_RE.fullmatch(OPENAI_MODEL) or not MODEL_RE.fullmatch(GEMINI_MODEL):
+        print("Invalid model identifier", file=sys.stderr)
+        return 2
+
+    if not ENABLED:
+        results = {
+            "openai": {"status": "disabled", "reason": "External calls require explicit workflow approval"},
+            "gemini": {"status": "disabled", "reason": "External calls require explicit workflow approval"},
+        }
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            openai_future = pool.submit(call_openai)
+            gemini_future = pool.submit(call_gemini)
+            results = {"openai": openai_future.result(), "gemini": gemini_future.result()}
+
     report = {
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "prompt": PROMPT,
+        "external_calls_enabled": ENABLED,
         "results": results,
-        "note": "Independent model responses; no automatic cross-provider data sharing beyond this submitted prompt.",
+        "note": "Submitted prompt is intentionally excluded from the artifact.",
     }
-    out = Path("saada-ai-bridge-results.json")
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    Path("saada-ai-bridge-results.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+    )
     for provider, result in results.items():
         print(f"{provider}: {result['status']}")
-        if result["status"] == "error":
-            print(f"  {result['reason']}")
-    if all(r["status"] != "ok" for r in results.values()):
-        print("Neither provider completed successfully; inspect configuration and billing.")
+    if ENABLED and all(r["status"] != "ok" for r in results.values()):
         return 1
-    print(f"Results saved to {out}")
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
