@@ -20,14 +20,14 @@ The server rejects any bind address other than `127.0.0.1`. It is a development-
 
 - Responsive Arabic RTL dashboard and local static assets.
 - `GET /health` probe initiated by the user.
-- Read-only task list via authenticated `GET /v1/tasks`.
+- Authenticated task list via `GET /v1/tasks`, task creation via `POST /v1/tasks`, and allowed state transitions via `POST /v1/tasks/{id}/transitions`.
 - The user enters the local API token into the task page; it is held only in page memory, never browser storage, and can be cleared. Refreshing the page also clears it.
 - Console remains a UI-only allowlist: `help`, `status`, `modules`, `clear`. It is not a shell.
 - Static asset paths are served from a fixed allowlist with same-origin CSP and security headers.
 
 ## Security boundaries
 
-- The task panel makes only a GET request. It cannot create, update, transition, or delete tasks.
+- Task creation and state transitions are explicit user actions sent to the existing authenticated local API. The server remains authoritative for validation, authorization, and legal state transitions. The UI does not expose arbitrary SQL, shell commands, task deletion, or unrestricted API paths.
 - The token is sent only to the same-origin local API in an Authorization header. Do not use this shared local-token mode on a multi-user or publicly reachable system.
 - No credentials are stored in source files, browser storage, logs, or URL parameters.
 - The UI has no remote fonts, analytics, third-party scripts, cloud dependencies, or external writes.
