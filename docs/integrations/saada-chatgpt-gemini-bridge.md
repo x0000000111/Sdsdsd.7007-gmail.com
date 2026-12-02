@@ -1,34 +1,27 @@
 # SAADA ChatGPT + Gemini bridge
 
 ## Purpose
-A manually invoked GitHub Actions job sends one explicitly submitted prompt independently to the OpenAI Responses API and the Google Gemini generateContent API. It saves both outputs as a short-lived workflow artifact for comparison.
+A manually invoked GitHub Actions workflow can compare independent OpenAI and Gemini API responses. It is not a link to consumer ChatGPT/Gemini accounts or chat histories.
 
-This is an API integration, not a link to the consumer ChatGPT or Gemini chat histories. It does not sign into either consumer account, read Gmail, import past conversations, synchronize chat histories, or make either model control the other.
+## Default safety
+- External API calls are **OFF by default**. A workflow dispatcher must explicitly enable the `enable_external_calls` boolean for that run.
+- With the default OFF setting, the script performs a local validation/dry run and makes no provider requests.
+- The submitted prompt is not copied into the result artifact. Avoid secrets, confidential information, and sensitive personal data regardless.
+- The result artifact is retained for one day.
+- Workflow permissions are `contents: read`; it does not deploy, change IAM, or modify repository contents.
 
-## Required GitHub configuration
-In the repository settings, add these Actions secrets:
+## Optional API setup
+Only if you separately decide to enable provider calls, configure Actions secrets:
+- `OPENAI_API_KEY`
+- `GEMINI_API_KEY`
 
-- `OPENAI_API_KEY`: an OpenAI API key authorized for API use and billing.
-- `GEMINI_API_KEY`: a Gemini API key authorized for the Generative Language API.
-
-Optional Actions variables:
-- `OPENAI_MODEL` (default: `gpt-4.1-mini`)
-- `GEMINI_MODEL` (default: `gemini-2.5-flash`)
-
-Never put keys in source files, workflow inputs, commit messages, issue comments, or logs. Do not send keys to ChatGPT. API use may incur provider charges according to each provider's account and billing settings.
+API use may incur separate charges. ChatGPT/Gemini consumer subscriptions do not automatically include API credits. Review each provider's billing, privacy, retention, and regional-processing terms before use. Never put keys in source files, workflow inputs, logs, or commit messages.
 
 ## Run
-1. Open **Actions** in the GitHub repository.
+1. Open **Actions** in the repository.
 2. Select **SAADA ChatGPT + Gemini bridge**.
-3. Choose **Run workflow** and submit a non-sensitive prompt.
-4. Open the completed run and download the `saada-ai-bridge-results` artifact.
+3. Enter a non-sensitive prompt.
+4. Leave **enable_external_calls** unchecked for a no-network dry run.
+5. Only after separate cost and privacy review, explicitly enable external calls for that single run.
 
-The workflow is manual-only, grants `contents: read`, and retains the result artifact for seven days. The prompt is sent to both providers; each provider receives the same submitted text independently. No model output is automatically forwarded to the other model or committed to the repository.
-
-## Safety and limitations
-- Do not submit passwords, API keys, personal secrets, confidential records, or sensitive personal data.
-- The GitHub workflow does not create cloud resources, alter IAM, change billing, deploy a service, or modify repository contents.
-- The bridge is not a continuously running service. It runs only when a user manually dispatches the workflow.
-- A successful code commit does not prove that API secrets are configured or that either provider call has succeeded.
-- OpenAI API access and ChatGPT consumer subscriptions are separate products; Gemini API access and the Gemini consumer app/account are also distinct.
-- Review provider retention, privacy, regional processing, and billing terms before sending real data.
+This bridge does not read Gmail, import consumer chat histories, continuously run, or automatically forward one model's output to the other.
