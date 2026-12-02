@@ -74,6 +74,38 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertTrue(audit.verify())
         audit.close()
 
+    def test_tasks_are_isolated_by_verified_subject(self):
+        self.claims["saada_role"] = "operator"
+        status, _, _ = call_app(
+            self.app(), method="POST",
+            body={"task_id": "tenant-a-task", "title": "Private to user one"},
+        )
+        self.assertTrue(status.startswith("201"))
+
+        self.claims["sub"] = "user-2"
+        status, payload, _ = call_app(self.app())
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(payload["tasks"], [])
+
+        self.claims["sub"] = "user-1"
+        status, payload, _ = call_app(self.app())
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual([task["task_id"] for task in payload["tasks"]],
+                         ["tenant-a-task"])
+
+    def test_client_cannot_choose_task_owner(self):
+        self.claims["saada_role"] = "operator"
+        status, _, _ = call_app(
+            self.app(), method="POST",
+            body={"task_id": "owned-by-token", "title": "Scoped",
+                  "owner_id": "victim", "sub": "victim"},
+        )
+        self.assertTrue(status.startswith("201"))
+        self.claims["sub"] = "victim"
+        status, payload, _ = call_app(self.app())
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(payload["tasks"], [])
+
     def test_malformed_role_claim_is_denied_without_server_error(self):
         self.claims["saada_role"] = ["operator"]
         status, payload, _ = call_app(self.app())
