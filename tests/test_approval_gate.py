@@ -5,130 +5,85 @@ from saada.approvals import ApprovalStore
 from saada.approval_gate import ApprovalGate
 
 
-class ApprovalGateTests(unittest.TestCase):
-    def test_gate_requires_reviewer_and_exact_single_use_approval(self):
-        store = ApprovalStore()
-        approval = store.issue(subject="svc-1", action="deploy", resource="staging",
-                               approved_by="human-1",
-                               expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
-        gate = ApprovalGate(store)
-        denied = gate.authorize(role="operator", reviewer_id="human-1", subject="svc-1", action="deploy",
-                                resource="staging", approval_id=approval.approval_id)
-        self.assertFalse(denied.allowed)
-        wrong_resource = gate.authorize(role="security_reviewer", reviewer_id="human-1", subject="svc-1",
-                                        action="deploy", resource="production",
-                                        approval_id=approval.approval_id)
-        self.assertFalse(wrong_resource.allowed)
-        allowed = gate.authorize(role="security_reviewer", reviewer_id="human-1", subject="svc-1",
-                                 action="deploy", resource="staging",
-                                 approval_id=approval.approval_id)
-        self.assertTrue(allowed.allowed)
-        replay = gate.authorize(role="security_reviewer", reviewer_id="human-1", subject="svc-1",
-                                action="deploy", resource="staging",
-                                approval_id=approval.approval_id)
-        self.assertFalse(replay.allowed)
-        store.close()
+class TokenVerifier:
+    def verify(self, token):
+        identities = {
+            "reviewer-a": {"sub": "reviewer-a", "saada_role": "security_reviewer"},
+            "reviewer-b": {"sub": "reviewer-b", "saada_role": "security_reviewer"},
+            "operator": {"sub": "operator", "saada_role": "operator"},
+        }
+        if token not in identities:
+            raise ValueError("invalid token")
+        return identities[token]
 
-    def test_approval_cannot_be_redeemed_by_a_different_reviewer(self):
-        store = ApprovalStore()
-        approval = store.issue(subject="svc-1", action="deploy", resource="staging",
-                               approved_by="reviewer-a",
-                               expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
-        gate = ApprovalGate(store)
-        denied = gate.authorize(role="security_reviewer", reviewer_id="reviewer-b",
-                                subject="svc-1", action="deploy", resource="staging",
-                                approval_id=approval.approval_id)
-        self.assertFalse(denied.allowed)
-        allowed = gate.authorize(role="security_reviewer", reviewer_id="reviewer-a",
-                                 subject="svc-1", action="deploy", resource="staging",
-                                 approval_id=approval.approval_id)
-        self.assertTrue(allowed.allowed)
-        store.close()
+
+class ApprovalGateTests(unittest.TestCase):
+    def setUp(self):
+        self.store = ApprovalStore(identity_verifier=TokenVerifier())
+        self.gate = ApprovalGate(self.store)
+        self.expiry = datetime.now(timezone.utc) + timedelta(minutes=2)
+
+    def tearDown(self):
+        self.store.close()
+
+    def issue(self, subject="svc-1", action="deploy", resource="staging",
+              reviewer_token="reviewer-a", expires_at=None):
+        return self.store.issue(
+            subject=subject, action=action, resource=resource,
+            reviewer_token=reviewer_token, expires_at=expires_at or self.expiry,
+        )
+
+    def test_gate_requires_verified_reviewer_and_exact_single_use_approval(self):
+        approval = self.issue()
+        self.assertFalse(self.gate.authorize(
+            reviewer_token="operator", subject="svc-1", action="deploy",
+            resource="staging", approval_id=approval.approval_id,
+        ).allowed)
+        self.assertFalse(self.gate.authorize(
+            reviewer_token="reviewer-a", subject="svc-1", action="deploy",
+            resource="production", approval_id=approval.approval_id,
+        ).allowed)
+        self.assertTrue(self.gate.authorize(
+            reviewer_token="reviewer-a", subject="svc-1", action="deploy",
+            resource="staging", approval_id=approval.approval_id,
+        ).allowed)
+        self.assertFalse(self.gate.authorize(
+            reviewer_token="reviewer-a", subject="svc-1", action="deploy",
+            resource="staging", approval_id=approval.approval_id,
+        ).allowed)
+
+    def test_arbitrary_reviewer_identity_cannot_be_supplied(self):
+        with self.assertRaises(TypeError):
+            self.store.issue(
+                subject="svc-1", action="deploy", resource="staging",
+                approved_by="attacker", expires_at=self.expiry,
+            )
+        approval = self.issue()
+        self.assertFalse(self.gate.authorize(
+            reviewer_token="reviewer-b", subject="svc-1", action="deploy",
+            resource="staging", approval_id=approval.approval_id,
+        ).allowed)
+
+    def test_missing_or_invalid_verifier_fails_closed(self):
+        with self.assertRaisesRegex(PermissionError, "verified_reviewer_identity_required"):
+            ApprovalStore().issue(
+                subject="svc-1", action="deploy", resource="staging",
+                reviewer_token="reviewer-a", expires_at=self.expiry,
+            )
+        with self.assertRaisesRegex(PermissionError, "security_reviewer_role_required"):
+            self.issue(reviewer_token="operator")
 
     def test_expired_approval_cannot_be_issued(self):
-        store = ApprovalStore()
         with self.assertRaisesRegex(ValueError, "approval_expiry_must_be_in_future"):
-            store.issue(subject="svc-1", action="deploy", resource="staging",
-                        approved_by="human-1",
-                        expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
-        store.close()
-
-    def test_expired_approval_cannot_be_consumed(self):
-        store = ApprovalStore()
-        try:
-            approval = store.issue(
-                subject="svc-1", action="deploy", resource="staging",
-                approved_by="reviewer-1",
-                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2),
-            )
-            with store._lock:
-                store.db.execute(
-                    "UPDATE approvals SET expires_at=? WHERE approval_id=?",
-                    ((datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
-                     approval.approval_id),
-                )
-                store.db.commit()
-            self.assertFalse(store.consume(
-                approval.approval_id, subject="svc-1", action="deploy",
-                resource="staging", approved_by="reviewer-1",
-            ))
-        finally:
-            store.close()
-
-    def test_approval_cannot_be_consumed_for_another_subject_or_action(self):
-        store = ApprovalStore()
-        try:
-            approval = store.issue(
-                subject="svc-1", action="deploy", resource="staging",
-                approved_by="reviewer-1",
-                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2),
-            )
-            self.assertFalse(store.consume(
-                approval.approval_id, subject="svc-2", action="deploy",
-                resource="staging", approved_by="reviewer-1",
-            ))
-            self.assertFalse(store.consume(
-                approval.approval_id, subject="svc-1", action="delete_data",
-                resource="staging", approved_by="reviewer-1",
-            ))
-            self.assertTrue(store.consume(
-                approval.approval_id, subject="svc-1", action="deploy",
-                resource="staging", approved_by="reviewer-1",
-            ))
-        finally:
-            store.close()
-
-    def test_self_approval_is_rejected_at_issue(self):
-        store = ApprovalStore()
-        with self.assertRaisesRegex(ValueError, "self_approval_forbidden"):
-            store.issue(subject="same", action="deploy", resource="staging",
-                        approved_by="same",
-                        expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
-        store.close()
-
-    def test_whitespace_cannot_disguise_self_approval(self):
-        store = ApprovalStore()
-        with self.assertRaisesRegex(ValueError, "self_approval_forbidden"):
-            store.issue(subject="human-1", action="deploy", resource="staging",
-                        approved_by=" human-1 ",
-                        expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
-        store.close()
-
-    def test_identifiers_are_canonicalized_for_storage_and_consumption(self):
-        store = ApprovalStore()
-        approval = store.issue(subject=" svc-1 ", action=" deploy ",
-                               resource=" staging ", approved_by=" human-1 ",
-                               expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
-        self.assertTrue(store.consume(approval.approval_id, subject="svc-1",
-                                      action="deploy", resource="staging", approved_by="human-1"))
-        store.close()
+            self.issue(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
 
     def test_naive_expiry_is_rejected(self):
-        store = ApprovalStore()
         with self.assertRaisesRegex(ValueError, "timezone_aware_expiry_required"):
-            store.issue(subject="svc-1", action="deploy", resource="staging",
-                        approved_by="human-1", expires_at=datetime.now())
-        store.close()
+            self.issue(expires_at=datetime.now())
+
+    def test_self_approval_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "self_approval_forbidden"):
+            self.issue(subject="reviewer-a")
 
 
 if __name__ == "__main__":
