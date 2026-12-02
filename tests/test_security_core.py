@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from saada.approvals import ApprovalStore
@@ -31,6 +32,28 @@ class SecurityCoreTests(unittest.TestCase):
         audit = AuditLog()
         audit.append(actor="user-1", action="inspect", resource="repo", outcome="allowed")
         audit.append(actor="user-1", action="deploy", resource="prod", outcome="denied")
+        self.assertTrue(audit.verify())
+        audit.close()
+
+    def test_audit_chain_remains_valid_under_concurrent_appends(self):
+        audit = AuditLog()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(
+                lambda index: audit.append(
+                    actor=f"user-{index}", action="inspect",
+                    resource="repo", outcome="allowed"
+                ),
+                range(40),
+            ))
+        self.assertTrue(audit.verify())
+        audit.close()
+
+    def test_audit_rejects_empty_or_non_string_fields(self):
+        audit = AuditLog()
+        with self.assertRaisesRegex(ValueError, "audit_fields_required"):
+            audit.append(actor="user-1", action=" ", resource="repo", outcome="allowed")
+        with self.assertRaisesRegex(ValueError, "audit_fields_required"):
+            audit.append(actor=None, action="inspect", resource="repo", outcome="allowed")
         self.assertTrue(audit.verify())
         audit.close()
 
