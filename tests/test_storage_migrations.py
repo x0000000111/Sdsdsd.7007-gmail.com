@@ -30,6 +30,18 @@ class TaskRepositoryMigrationTests(unittest.TestCase):
                 finally:
                     restored.close()
 
+                restored_repository = TaskRepository(str(backup))
+                try:
+                    self.assertEqual(
+                        restored_repository.list_for_owner("user-a")[0]["title"],
+                        "important task",
+                    )
+                    self.assertEqual(
+                        restored_repository.list_for_owner("user-b"), []
+                    )
+                finally:
+                    restored_repository.close()
+
                 with self.assertRaisesRegex(ValueError, "backup_destination_is_source"):
                     repository.backup_to(database)
             finally:
