@@ -1,5 +1,19 @@
 # SAADA Internal Engine
 
+## Rebuild implementation baseline
+
+- Canonical API contract: [contracts/openapi.yaml](contracts/openapi.yaml)
+- PostgreSQL tenant-scoped schema and transactional audit outbox: [database/migrations/0001_initial.sql](database/migrations/0001_initial.sql)
+- Execution and release gates: [docs/implementation-sequence.md](docs/implementation-sequence.md)
+- Architecture decision: [docs/cloud-native-rebuild-architecture.md](docs/cloud-native-rebuild-architecture.md)
+
+These are reviewed implementation foundations, not evidence of provisioned cloud infrastructure or a production deployment.
+
+## Cloud-native rebuild
+
+The proposed production architecture and gated implementation sequence are documented in [the cloud-native rebuild ADR](docs/cloud-native-rebuild-architecture.md). This is a design baseline, not a claim that cloud infrastructure has been provisioned or deployed.
+
+
 SAADA is a read-only-by-default orchestration foundation. Version 0.2.0 adds an authenticated WSGI task API, fail-closed role checks, scoped single-use approvals, a verifiable local audit chain, an optional Firebase Identity Platform verifier, and a connector contract that rejects writes.
 
 ## Development
