@@ -1,0 +1,70 @@
+"""Minimal WSGI API with verified-identity role enforcement."""
+import json
+from .policy import is_allowed
+
+class SaadaApplication:
+    def __init__(self, repository, identity_verifier=None, identity_project_id=None):
+        self.repository = repository
+        self._identity_verifier = identity_verifier
+        self._identity_project_id = identity_project_id
+
+    def _response(self, start_response, status, payload):
+        body = json.dumps(payload, separators=(",", ":")).encode()
+        start_response(status, [("Content-Type", "application/json"),
+                                ("Content-Length", str(len(body))),
+                                ("Cache-Control", "no-store")])
+        return [body]
+
+    def __call__(self, environ, start_response):
+        method = environ.get("REQUEST_METHOD", "GET").upper()
+        path = environ.get("PATH_INFO", "/")
+        if path == "/health" and method == "GET":
+            return self._response(start_response, "200 OK", {"status": "ok"})
+        if path != "/v1/tasks" or method not in {"GET", "POST"}:
+            return self._response(start_response, "404 Not Found", {"error": "not_found"})
+
+        auth = environ.get("HTTP_AUTHORIZATION", "")
+        if not auth.startswith("Bearer ") or self._identity_verifier is None:
+            return self._response(start_response, "401 Unauthorized", {"error": "unauthorized"})
+        token = auth[7:].strip()
+        try:
+            claims = self._identity_verifier.verify(token)
+        except Exception:
+            return self._response(start_response, "401 Unauthorized", {"error": "invalid_identity"})
+        if not isinstance(claims, dict):
+            return self._response(start_response, "401 Unauthorized", {"error": "invalid_identity"})
+        expected_project = self._identity_project_id
+        expected_issuer = "https://securetoken.google.com/" + str(expected_project)
+        if (not expected_project or claims.get("iss") != expected_issuer
+                or claims.get("aud") != expected_project
+                or not isinstance(claims.get("sub"), str) or not claims.get("sub")):
+            return self._response(start_response, "401 Unauthorized", {"error": "identity_claims_invalid"})
+        role = claims.get("saada_role")
+        if role not in {"reader", "operator", "security_reviewer"}:
+            return self._response(start_response, "403 Forbidden", {"error": "role_denied"})
+
+        if method == "GET":
+            if not is_allowed(role, "list_tasks"):
+                return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
+            return self._response(start_response, "200 OK", {"tasks": self.repository.list()})
+
+        if not is_allowed(role, "create_task"):
+            return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
+        try:
+            length = int(environ.get("CONTENT_LENGTH") or 0)
+            if length <= 0 or length > 65536:
+                raise ValueError("invalid_content_length")
+            payload = json.loads(environ["wsgi.input"].read(length).decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("invalid_json_object")
+            if "saada_role" in payload or "role" in payload:
+                raise ValueError("role_claim_not_accepted")
+            task_id, title = payload.get("task_id"), payload.get("title")
+            if not isinstance(task_id, str) or not task_id.strip():
+                raise ValueError("invalid_task_id")
+            if not isinstance(title, str) or not title.strip() or len(title) > 200:
+                raise ValueError("invalid_title")
+            task = self.repository.create(task_id.strip(), title.strip())
+            return self._response(start_response, "201 Created", {"task": task})
+        except ValueError as exc:
+            return self._response(start_response, "400 Bad Request", {"error": str(exc)})
