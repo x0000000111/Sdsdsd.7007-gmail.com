@@ -62,7 +62,13 @@ class SaadaApplication:
             if not is_allowed(role, "list_tasks"):
                 self._audit(claims, "list_tasks", "denied")
                 return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
-            self._audit(claims, "list_tasks", "authorized")
+            try:
+                self._audit(claims, "list_tasks", "authorized")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable"},
+                )
             return self._response(start_response, "200 OK", {"tasks": self.repository.list_for_owner(claims["sub"])})
 
         if not is_allowed(role, "create_task"):
@@ -91,7 +97,13 @@ class SaadaApplication:
                 raise ValueError("invalid_task_id")
             if not isinstance(title, str) or not title.strip() or len(title.strip()) > 200:
                 raise ValueError("invalid_title")
-            self._audit(claims, "create_task", "authorized")
+            try:
+                self._audit(claims, "create_task", "authorized")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable"},
+                )
             task = self.repository.create(claims["sub"], task_id.strip(), title.strip())
             return self._response(start_response, "201 Created", {"task": task})
         except (ValueError, UnicodeError) as exc:
