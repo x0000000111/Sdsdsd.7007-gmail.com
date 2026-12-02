@@ -47,6 +47,14 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertNotRegex(js, r'\\b(localStorage|sessionStorage|indexedDB)\\b')
         self.assertNotIn('fetch("/v1/tasks", { method: "POST"', js)
 
+    def test_clear_token_aborts_pending_read_and_clears_rendered_task_data(self):
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn("let taskRequestController = null", js)
+        self.assertIn("taskRequestController.abort()", js)
+        self.assertIn("taskResults.replaceChildren()", js)
+        self.assertIn('count.textContent = "—"', js)
+        self.assertIn("taskRequestController !== controller", js)
+
     def test_overview_task_metric_is_bound_to_verified_task_fetch(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         js = (WEB / "app.js").read_text(encoding="utf-8")
