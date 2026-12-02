@@ -13,6 +13,7 @@ import hmac
 import os
 import re
 import sqlite3
+import stat
 from pathlib import Path
 
 from ._safe_fs import (
@@ -115,6 +116,9 @@ def restore_database(
     parent_fd = backup_fd = None
     try:
         parent_fd, backup_fd, backup_uri = open_existing_file(backup_path)
+        backup_mode = os.fstat(backup_fd).st_mode
+        if backup_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise BackupError("backup_file_must_not_be_group_or_other_writable")
         actual = _sha256_fd(backup_fd)
         if not hmac.compare_digest(actual, expected_sha256.lower()):
             raise BackupError("backup SHA-256 does not match the expected digest")
