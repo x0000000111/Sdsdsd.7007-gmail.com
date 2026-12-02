@@ -87,6 +87,7 @@ class ApiSecurityTests(unittest.TestCase):
             "SELECT actor, action, outcome FROM audit_events ORDER BY seq"
         ).fetchall()
         self.assertEqual(rows, [
+            ("user-1", "list_tasks", "authorized"),
             ("user-1", "list_tasks", "succeeded"),
             ("user-1", "create_task", "authorized"),
             ("user-1", "create_task", "succeeded"),
@@ -109,9 +110,15 @@ class ApiSecurityTests(unittest.TestCase):
 
     def test_missing_audit_log_fails_closed_for_reads_and_writes(self):
         app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
+        read_calls = []
+        original_list = self.repo.list_for_owner
+        self.repo.list_for_owner = lambda owner: (
+            read_calls.append(owner), original_list(owner)
+        )[1]
         status, payload, _ = call_app(app)
         self.assertTrue(status.startswith("503"))
         self.assertEqual(payload["error"], "audit_unavailable")
+        self.assertEqual(read_calls, [])
 
         self.claims["saada_role"] = "operator"
         status, payload, _ = call_app(
