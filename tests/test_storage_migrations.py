@@ -115,6 +115,27 @@ class TaskRepositoryMigrationTests(unittest.TestCase):
             finally:
                 repository.close()
 
+    def test_create_validates_task_fields_even_without_the_api(self):
+        repository = TaskRepository()
+        try:
+            invalid_ids = [None, "", "   ", "x" * 129]
+            for task_id in invalid_ids:
+                with self.subTest(task_id=task_id):
+                    with self.assertRaisesRegex(ValueError, "invalid_task_id"):
+                        repository.create("user-a", task_id, "valid title")
+
+            invalid_titles = [None, "", "   ", "x" * 201]
+            for title in invalid_titles:
+                with self.subTest(title=title):
+                    with self.assertRaisesRegex(ValueError, "invalid_title"):
+                        repository.create("user-a", "valid-id", title)
+
+            created = repository.create("user-a", "  valid-id  ", "  valid title  ")
+            self.assertEqual(created["task_id"], "valid-id")
+            self.assertEqual(created["title"], "valid title")
+        finally:
+            repository.close()
+
     def test_legacy_rows_are_quarantined_and_tenant_ids_are_independent(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "legacy.sqlite3"
