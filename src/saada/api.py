@@ -64,12 +64,32 @@ class SaadaApplication:
                 if not is_allowed(role, "list_tasks"):
                     self._audit(claims, "list_tasks", "denied")
                     return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
-                tasks = self.repository.list_for_owner(claims["sub"])
-                self._audit(claims, "list_tasks", "succeeded")
+                self._audit(claims, "list_tasks", "authorized")
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
                     {"error": "audit_unavailable"},
+                )
+            try:
+                tasks = self.repository.list_for_owner(claims["sub"])
+            except Exception:
+                try:
+                    self._audit(claims, "list_tasks", "failed")
+                except Exception:
+                    return self._response(
+                        start_response, "503 Service Unavailable",
+                        {"error": "audit_unavailable_after_read"},
+                    )
+                return self._response(
+                    start_response, "500 Internal Server Error",
+                    {"error": "task_listing_failed"},
+                )
+            try:
+                self._audit(claims, "list_tasks", "succeeded")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable_after_read"},
                 )
             return self._response(start_response, "200 OK", {"tasks": tasks})
 
