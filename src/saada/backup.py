@@ -1,9 +1,9 @@
-"""Verified, local SQLite backup and restore helpers.
+"""Verified local SQLite backup and restore using pinned file descriptors.
 
-Backups use SQLite's online backup API (not a filesystem copy of a live WAL
-database). Destinations are created exclusively and atomically. Restore always
-targets a new path; callers must explicitly supply the expected SHA-256 digest.
-This module does not schedule jobs, encrypt files, or upload data.
+The helpers require Linux /proc/self/fd and descriptor-relative no-follow
+filesystem operations. Unsupported platforms fail closed. Backups use SQLite's
+online backup API, so WAL databases are handled by SQLite rather than copied as
+raw files. Destinations are created exclusively and atomically.
 """
 
 from __future__ import annotations
@@ -13,34 +13,36 @@ import hmac
 import os
 import re
 import sqlite3
-import tempfile
 from pathlib import Path
-from urllib.parse import quote
+
+from ._safe_fs import (
+    SafePathError,
+    cleanup_temporary_file,
+    create_temporary_file,
+    open_destination_directory,
+    open_existing_file,
+    publish_open_file,
+)
 
 
 class BackupError(ValueError):
     """Raised when a backup or restore cannot be completed safely."""
 
 
-def _existing_database(path: str | Path, label: str) -> Path:
-    if not isinstance(path, (str, Path)) or not str(path).strip():
-        raise BackupError(f"{label} path must be a non-empty path")
-    candidate = Path(path).expanduser()
-    if candidate.is_symlink() or not candidate.is_file():
-        raise BackupError(f"{label} must be an existing regular, non-symlink file")
-    return candidate.resolve(strict=True)
+def _translate_path_error(exc: Exception) -> BackupError:
+    return BackupError("safe_filesystem_operation_failed")
 
 
-def _new_destination(path: str | Path) -> Path:
-    if not isinstance(path, (str, Path)) or not str(path).strip():
-        raise BackupError("destination path must be a non-empty path")
-    destination = Path(path).expanduser()
-    if destination.exists() or destination.is_symlink():
-        raise BackupError("destination already exists")
-    parent = destination.parent.resolve(strict=True)
-    if not parent.is_dir():
-        raise BackupError("destination parent must be an existing directory")
-    return parent / destination.name
+def _sha256_fd(fd: int) -> str:
+    digest = hashlib.sha256()
+    offset = 0
+    while True:
+        chunk = os.pread(fd, 1024 * 1024, offset)
+        if not chunk:
+            break
+        digest.update(chunk)
+        offset += len(chunk)
+    return digest.hexdigest()
 
 
 def _integrity_check(connection: sqlite3.Connection) -> None:
@@ -49,57 +51,54 @@ def _integrity_check(connection: sqlite3.Connection) -> None:
         raise BackupError("SQLite integrity check failed")
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _atomic_database(destination: Path, populate) -> str:
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
-    )
-    os.close(descriptor)
-    temporary = Path(temporary_name)
+def _atomic_database(destination_path: str | Path, populate) -> str:
+    parent_fd = temp_fd = None
+    temp_name = ""
     try:
-        target = sqlite3.connect(temporary)
+        parent_fd, destination_name = open_destination_directory(destination_path)
+        temp_fd, temp_name, temp_uri = create_temporary_file(parent_fd, destination_name)
+        target = sqlite3.connect(temp_uri, uri=True)
         try:
             populate(target)
             _integrity_check(target)
         finally:
             target.close()
-        with temporary.open("rb") as stream:
-            os.fsync(stream.fileno())
-        digest = _sha256(temporary)
-        # A hard link provides exclusive creation: it never replaces an
-        # existing destination, even if another process races this operation.
-        os.link(temporary, destination)
+        os.fsync(temp_fd)
+        digest = _sha256_fd(temp_fd)
+        publish_open_file(parent_fd, temp_fd, destination_name)
         return digest
-    except FileExistsError as exc:
-        raise BackupError("destination already exists") from exc
+    except (SafePathError, OSError, sqlite3.Error) as exc:
+        raise _translate_path_error(exc) from exc
     finally:
-        try:
-            temporary.unlink()
-        except FileNotFoundError:
-            pass
+        if parent_fd is not None and temp_fd is not None:
+            cleanup_temporary_file(parent_fd, temp_fd, temp_name)
+        if temp_fd is not None:
+            os.close(temp_fd)
+        if parent_fd is not None:
+            os.close(parent_fd)
 
 
 def backup_database(source_path: str | Path, destination_path: str | Path) -> str:
     """Create a consistent SQLite backup and return its SHA-256 digest."""
-    source = _existing_database(source_path, "source")
-    destination = _new_destination(destination_path)
+    parent_fd = source_fd = None
+    try:
+        parent_fd, source_fd, source_uri = open_existing_file(source_path)
 
-    def populate(target: sqlite3.Connection) -> None:
-        uri = f"file:{quote(str(source))}?mode=ro"
-        live = sqlite3.connect(uri, uri=True)
-        try:
-            live.backup(target)
-        finally:
-            live.close()
+        def populate(target: sqlite3.Connection) -> None:
+            source = sqlite3.connect(source_uri, uri=True)
+            try:
+                source.backup(target)
+            finally:
+                source.close()
 
-    return _atomic_database(destination, populate)
+        return _atomic_database(destination_path, populate)
+    except (SafePathError, OSError, sqlite3.Error) as exc:
+        raise _translate_path_error(exc) from exc
+    finally:
+        if source_fd is not None:
+            os.close(source_fd)
+        if parent_fd is not None:
+            os.close(parent_fd)
 
 
 def restore_database(
@@ -109,23 +108,32 @@ def restore_database(
     expected_sha256: str,
 ) -> str:
     """Restore a verified backup to a new database path and return its digest."""
-    backup = _existing_database(backup_path, "backup")
-    destination = _new_destination(destination_path)
     if not isinstance(expected_sha256, str) or not re.fullmatch(
         r"[0-9a-fA-F]{64}", expected_sha256
     ):
         raise BackupError("expected_sha256 must be a 64-character hexadecimal digest")
-    actual = _sha256(backup)
-    if not hmac.compare_digest(actual, expected_sha256.lower()):
-        raise BackupError("backup SHA-256 does not match the expected digest")
+    parent_fd = backup_fd = None
+    try:
+        parent_fd, backup_fd, backup_uri = open_existing_file(backup_path)
+        actual = _sha256_fd(backup_fd)
+        if not hmac.compare_digest(actual, expected_sha256.lower()):
+            raise BackupError("backup SHA-256 does not match the expected digest")
 
-    def populate(target: sqlite3.Connection) -> None:
-        uri = f"file:{quote(str(backup))}?mode=ro"
-        source = sqlite3.connect(uri, uri=True)
-        try:
-            _integrity_check(source)
-            source.backup(target)
-        finally:
-            source.close()
+        def populate(target: sqlite3.Connection) -> None:
+            source = sqlite3.connect(backup_uri, uri=True)
+            try:
+                _integrity_check(source)
+                source.backup(target)
+            finally:
+                source.close()
 
-    return _atomic_database(destination, populate)
+        return _atomic_database(destination_path, populate)
+    except BackupError:
+        raise
+    except (SafePathError, OSError, sqlite3.Error) as exc:
+        raise _translate_path_error(exc) from exc
+    finally:
+        if backup_fd is not None:
+            os.close(backup_fd)
+        if parent_fd is not None:
+            os.close(parent_fd)
