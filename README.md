@@ -41,7 +41,7 @@ To detect edits to existing SQLite audit events, configure
 the database and source control (for example, in a managed secret store). HMAC-SHA256
 prevents an attacker without the key from recomputing valid event hashes, but it does
 not prevent deletion or truncation of the database. For that, periodically store the
-latest event hash and sequence number in an independent protected system and pass the
+latest event hash in an independent protected system and pass the
 trusted hash to `AuditLog.verify(expected_head_hash=...)`. An empty or truncated local
 database otherwise looks like a shorter valid history. Key rotation and checkpoint
 retention require an independently designed operational procedure.
