@@ -71,7 +71,19 @@ class AuditLog:
                 self.db.rollback()
                 raise
 
-    def verify(self):
+    def verify(self, *, expected_head_hash=None):
+        """Verify the local chain and, optionally, an independently stored head hash.
+
+        The expected hash must come from a trusted external checkpoint. Without
+        that checkpoint, deleting a suffix (or the entire database) cannot be
+        distinguished from a legitimately shorter history.
+        """
+        if expected_head_hash is not None and (
+            not isinstance(expected_head_hash, str)
+            or len(expected_head_hash) != 64
+            or any(ch not in "0123456789abcdef" for ch in expected_head_hash)
+        ):
+            raise ValueError("invalid_expected_audit_head_hash")
         with self._lock:
             previous = "0" * 64
             rows = self.db.execute("""SELECT timestamp,actor,action,resource,outcome,
@@ -84,6 +96,10 @@ class AuditLog:
                 if stored_previous != previous or not hmac.compare_digest(stored_hash, digest):
                     return False
                 previous = digest
+            if expected_head_hash is not None and not hmac.compare_digest(
+                previous, expected_head_hash
+            ):
+                return False
             return True
 
     def close(self):
