@@ -36,13 +36,15 @@ Configure a real identity tenant and MFA policy, deploy under a least-privilege 
 
 ## Audit integrity key
 
-For protection against an attacker who can rewrite the SQLite audit database, configure
-`SAADA_AUDIT_HMAC_KEY` as a random secret of at least 32 bytes. Keep this secret outside
-the database and outside source control (for example, in a managed secret store). The
-application uses HMAC-SHA256 for audit events when the key is present. Without the key,
-the audit log uses an unkeyed hash chain only; that detects partial edits but does not
-protect against a complete chain rewrite. Key rotation requires a separately designed
-checkpoint/verification procedure and is not automatic.
+To detect edits to existing SQLite audit events, configure
+`SAADA_AUDIT_HMAC_KEY` as a random secret of at least 32 bytes, held outside
+the database and source control (for example, in a managed secret store). HMAC-SHA256
+prevents an attacker without the key from recomputing valid event hashes, but it does
+not prevent deletion or truncation of the database. For that, periodically store the
+latest event hash and sequence number in an independent protected system and pass the
+trusted hash to `AuditLog.verify(expected_head_hash=...)`. An empty or truncated local
+database otherwise looks like a shorter valid history. Key rotation and checkpoint
+retention require an independently designed operational procedure.
 
 Approval issuance and redemption require a token verified by the configured identity
 verifier, with the `saada_role=security_reviewer` claim. Caller-supplied reviewer IDs
