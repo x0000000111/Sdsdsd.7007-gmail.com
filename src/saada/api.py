@@ -113,7 +113,14 @@ class SaadaApplication:
                     {"error": "audit_unavailable"},
                 )
             task = self.repository.create(claims["sub"], task_id.strip(), title.strip())
-            self._audit(claims, "create_task", "succeeded")
+            try:
+                self._audit(claims, "create_task", "succeeded")
+            except Exception:
+                # The write has completed; do not falsely record it as failed.
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable_after_write"},
+                )
             return self._response(start_response, "201 Created", {"task": task})
         except (ValueError, UnicodeError) as exc:
             try:
