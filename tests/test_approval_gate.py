@@ -45,6 +45,23 @@ class ApprovalGateTests(unittest.TestCase):
                         expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
         store.close()
 
+    def test_whitespace_cannot_disguise_self_approval(self):
+        store = ApprovalStore()
+        with self.assertRaisesRegex(ValueError, "self_approval_forbidden"):
+            store.issue(subject="human-1", action="deploy", resource="staging",
+                        approved_by=" human-1 ",
+                        expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
+        store.close()
+
+    def test_identifiers_are_canonicalized_for_storage_and_consumption(self):
+        store = ApprovalStore()
+        approval = store.issue(subject=" svc-1 ", action=" deploy ",
+                               resource=" staging ", approved_by=" human-1 ",
+                               expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
+        self.assertTrue(store.consume(approval.approval_id, subject="svc-1",
+                                      action="deploy", resource="staging"))
+        store.close()
+
     def test_naive_expiry_is_rejected(self):
         store = ApprovalStore()
         with self.assertRaisesRegex(ValueError, "timezone_aware_expiry_required"):
