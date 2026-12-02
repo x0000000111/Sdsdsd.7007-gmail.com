@@ -21,6 +21,11 @@ class ApprovalStore:
         if not all(isinstance(v, str) and v.strip() for v in
                    (subject, action, resource, approved_by)):
             raise ValueError("approval_fields_required")
+        # Canonicalize identifiers before comparison and persistence so
+        # whitespace cannot disguise a self-approval or split one identity.
+        subject, action, resource, approved_by = (
+            value.strip() for value in (subject, action, resource, approved_by)
+        )
         if subject == approved_by:
             raise ValueError("self_approval_forbidden")
         if not isinstance(expires_at, datetime) or expires_at.tzinfo is None:
@@ -40,6 +45,9 @@ class ApprovalStore:
         if not all(isinstance(v, str) and v.strip() for v in
                    (approval_id, subject, action, resource)):
             return False
+        approval_id, subject, action, resource = (
+            value.strip() for value in (approval_id, subject, action, resource)
+        )
         now = datetime.now(timezone.utc).isoformat()
         with self._lock:
             self.db.execute("BEGIN IMMEDIATE")
