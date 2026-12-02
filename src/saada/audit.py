@@ -2,11 +2,14 @@
 import hashlib
 import json
 import sqlite3
+import threading
 from datetime import datetime, timezone
+
 
 class AuditLog:
     def __init__(self, path=":memory:"):
         self.db = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.RLock()
         self.db.execute("""CREATE TABLE IF NOT EXISTS audit_events (
             seq INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL,
             actor TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL,
@@ -15,31 +18,55 @@ class AuditLog:
         self.db.commit()
 
     def append(self, *, actor, action, resource, outcome):
-        row = self.db.execute("SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1").fetchone()
-        previous = row[0] if row else "0" * 64
-        timestamp = datetime.now(timezone.utc).isoformat()
-        payload = {"timestamp": timestamp, "actor": actor, "action": action,
-                   "resource": resource, "outcome": outcome, "previous_hash": previous}
-        digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        self.db.execute("""INSERT INTO audit_events
-            (timestamp,actor,action,resource,outcome,previous_hash,event_hash)
-            VALUES(?,?,?,?,?,?,?)""",
-            (timestamp, actor, action, resource, outcome, previous, digest))
-        self.db.commit()
-        return digest
+        values = (actor, action, resource, outcome)
+        if not all(isinstance(value, str) and value.strip() for value in values):
+            raise ValueError("audit_fields_required")
+        actor, action, resource, outcome = (value.strip() for value in values)
+        with self._lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self.db.execute(
+                    "SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1"
+                ).fetchone()
+                previous = row[0] if row else "0" * 64
+                timestamp = datetime.now(timezone.utc).isoformat()
+                payload = {
+                    "timestamp": timestamp, "actor": actor, "action": action,
+                    "resource": resource, "outcome": outcome,
+                    "previous_hash": previous,
+                }
+                digest = hashlib.sha256(json.dumps(
+                    payload, sort_keys=True, separators=(",", ":")
+                ).encode()).hexdigest()
+                self.db.execute("""INSERT INTO audit_events
+                    (timestamp,actor,action,resource,outcome,previous_hash,event_hash)
+                    VALUES(?,?,?,?,?,?,?)""",
+                    (timestamp, actor, action, resource, outcome, previous, digest))
+                self.db.commit()
+                return digest
+            except Exception:
+                self.db.rollback()
+                raise
 
     def verify(self):
-        previous = "0" * 64
-        rows = self.db.execute("""SELECT timestamp,actor,action,resource,outcome,
-            previous_hash,event_hash FROM audit_events ORDER BY seq""").fetchall()
-        for timestamp, actor, action, resource, outcome, stored_previous, stored_hash in rows:
-            payload = {"timestamp": timestamp, "actor": actor, "action": action,
-                       "resource": resource, "outcome": outcome, "previous_hash": previous}
-            digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-            if stored_previous != previous or stored_hash != digest:
-                return False
-            previous = digest
-        return True
+        with self._lock:
+            previous = "0" * 64
+            rows = self.db.execute("""SELECT timestamp,actor,action,resource,outcome,
+                previous_hash,event_hash FROM audit_events ORDER BY seq""").fetchall()
+            for timestamp, actor, action, resource, outcome, stored_previous, stored_hash in rows:
+                payload = {
+                    "timestamp": timestamp, "actor": actor, "action": action,
+                    "resource": resource, "outcome": outcome,
+                    "previous_hash": previous,
+                }
+                digest = hashlib.sha256(json.dumps(
+                    payload, sort_keys=True, separators=(",", ":")
+                ).encode()).hexdigest()
+                if stored_previous != previous or stored_hash != digest:
+                    return False
+                previous = digest
+            return True
 
     def close(self):
-        self.db.close()
+        with self._lock:
+            self.db.close()
