@@ -47,8 +47,11 @@ class SecurityCoreTests(unittest.TestCase):
         try:
             audit.append(actor="user-1", action="inspect", resource="repo", outcome="allowed")
             audit.append(actor="user-1", action="deploy", resource="prod", outcome="denied")
+            checkpoint = audit.db.execute(
+                "SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1"
+            ).fetchone()[0]
             self.assertTrue(audit.integrity_protected)
-            self.assertTrue(audit.verify())
+            self.assertTrue(audit.verify(expected_head_hash=checkpoint))
             # Simulate an attacker rebuilding the entire chain without the external key.
             audit.db.execute("UPDATE audit_events SET outcome='rewritten'")
             audit.db.commit()
@@ -56,6 +59,10 @@ class SecurityCoreTests(unittest.TestCase):
             audit._integrity_key = b"x" * 32
             self.assertFalse(audit.verify())
             audit._integrity_key = key
+            audit.db.execute("DELETE FROM audit_events")
+            audit.db.commit()
+            self.assertTrue(audit.verify())
+            self.assertFalse(audit.verify(expected_head_hash=checkpoint))
         finally:
             audit.close()
 
