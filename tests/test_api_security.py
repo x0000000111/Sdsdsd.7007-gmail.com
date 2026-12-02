@@ -16,20 +16,25 @@ class FakeVerifier:
         return self.claims
 
 
-def call_app(app, method="GET", body=None, token="verified-test-token"):
-    raw = json.dumps(body).encode() if body is not None else b""
+def call_app(app, method="GET", body=None, token="verified-test-token",
+             content_type="application/json", content_length=None, raw_override=None):
+    raw = raw_override if raw_override is not None else (
+        json.dumps(body).encode() if body is not None else b""
+    )
     environ = {
         "REQUEST_METHOD": method,
         "PATH_INFO": "/v1/tasks",
         "HTTP_AUTHORIZATION": "Bearer " + token,
-        "CONTENT_LENGTH": str(len(raw)),
+        "CONTENT_TYPE": content_type,
+        "CONTENT_LENGTH": str(len(raw)) if content_length is None else content_length,
         "wsgi.input": io.BytesIO(raw),
     }
     captured = {}
     def start_response(status, headers):
         captured["status"] = status
+        captured["headers"] = dict(headers)
     result = b"".join(app(environ, start_response))
-    return captured["status"], json.loads(result.decode())
+    return captured["status"], json.loads(result.decode()), captured["headers"]
 
 
 class ApiSecurityTests(unittest.TestCase):
@@ -46,35 +51,70 @@ class ApiSecurityTests(unittest.TestCase):
     def tearDown(self):
         self.repo.close()
 
+    def app(self):
+        return SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
+
     def test_missing_verifier_denies_access(self):
-        status, _ = call_app(SaadaApplication(self.repo), token="anything")
+        status, _, _ = call_app(SaadaApplication(self.repo), token="anything")
         self.assertTrue(status.startswith("401"))
 
     def test_reader_can_list_but_cannot_create(self):
-        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
-        status, payload = call_app(app)
+        status, payload, headers = call_app(self.app())
         self.assertTrue(status.startswith("200"))
         self.assertEqual(payload["tasks"], [])
-        status, _ = call_app(app, method="POST",
-                             body={"task_id": "t1", "title": "blocked"})
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        status, _, _ = call_app(self.app(), method="POST",
+                                body={"task_id": "t1", "title": "blocked"})
         self.assertTrue(status.startswith("403"))
 
     def test_operator_can_create_but_cannot_self_assign_role(self):
         self.claims["saada_role"] = "operator"
-        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
-        status, payload = call_app(app, method="POST",
-                                   body={"task_id": "t1", "title": "Review"})
+        status, payload, _ = call_app(self.app(), method="POST",
+                                      body={"task_id": "t1", "title": "Review"})
         self.assertTrue(status.startswith("201"))
         self.assertEqual(payload["task"]["task_id"], "t1")
-        status, _ = call_app(app, method="POST",
-                             body={"task_id": "t2", "title": "Escalate",
-                                   "role": "security_reviewer"})
+        status, payload, _ = call_app(self.app(), method="POST",
+                                      body={"task_id": "t2", "title": "Escalate",
+                                            "role": "security_reviewer"})
         self.assertTrue(status.startswith("400"))
+        self.assertEqual(payload["error"], "role_claim_not_accepted")
 
     def test_project_mismatch_denies(self):
         app = SaadaApplication(self.repo, FakeVerifier(self.claims), "another-project")
-        status, _ = call_app(app)
+        status, _, _ = call_app(app)
         self.assertTrue(status.startswith("401"))
+
+    def test_post_requires_json_content_type(self):
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(self.app(), method="POST",
+                                      body={"task_id": "t1", "title": "Review"},
+                                      content_type="text/plain")
+        self.assertTrue(status.startswith("400"))
+        self.assertEqual(payload["error"], "application_json_required")
+
+    def test_malformed_content_length_returns_400_not_server_error(self):
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(self.app(), method="POST",
+                                      body={"task_id": "t1", "title": "Review"},
+                                      content_length="not-a-number")
+        self.assertTrue(status.startswith("400"))
+        self.assertEqual(payload["error"], "invalid_content_length")
+
+    def test_incomplete_body_is_rejected(self):
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(self.app(), method="POST",
+                                      raw_override=b'{"task_id":"t1"',
+                                      content_length="30")
+        self.assertTrue(status.startswith("400"))
+        self.assertEqual(payload["error"], "incomplete_request_body")
+
+    def test_oversized_task_id_is_rejected(self):
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(self.app(), method="POST",
+                                      body={"task_id": "x" * 129, "title": "Review"})
+        self.assertTrue(status.startswith("400"))
+        self.assertEqual(payload["error"], "invalid_task_id")
 
 
 if __name__ == "__main__":
