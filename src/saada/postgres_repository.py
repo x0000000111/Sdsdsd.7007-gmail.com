@@ -128,6 +128,117 @@ class PostgresTaskRepository:
             if callable(close):
                 close()
 
+    def transition_task(self, tenant_id, subject_id, task_id, next_state,
+                        request_id, idempotency_key, reason=None):
+        """Transition an owned task with row locking and atomic audit/replay.
+
+        The caller must verify the identity token and resolve exactly one active
+        membership before invoking this method. This method does not authorize
+        roles; the API layer must enforce transition_task permission.
+        """
+        from saada.transitions import validate_transition
+
+        tenant = str(UUID(str(tenant_id)))
+        task = str(UUID(str(task_id)))
+        if not isinstance(subject_id, str) or not subject_id.strip() or len(subject_id) > 256:
+            raise ValueError("invalid_subject_id")
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
+            raise ValueError("invalid_request_id")
+        key = self._idempotency_key(idempotency_key)
+        if reason is not None and (
+            not isinstance(reason, str) or len(reason) > 2000
+        ):
+            raise ValueError("invalid_reason")
+
+        canonical = json.dumps(
+            {"operation": "task.transition", "task_id": task,
+             "next_state": next_state, "reason": reason},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")
+        request_hash = hashlib.sha256(canonical).digest()
+
+        connection = self._connection_factory()
+        try:
+            with tenant_transaction(connection, tenant, subject_id) as cursor:
+                cursor.execute(
+                    "INSERT INTO idempotency_keys "
+                    "(tenant_id, subject_id, idempotency_key, request_hash, expires_at) "
+                    "VALUES (%s::uuid, %s, %s, %s, now() + interval '24 hours') "
+                    "ON CONFLICT (tenant_id, subject_id, idempotency_key) DO NOTHING "
+                    "RETURNING idempotency_key",
+                    (tenant, subject_id, key, request_hash),
+                )
+                reserved = cursor.fetchone()
+                if reserved is None:
+                    cursor.execute(
+                        "SELECT request_hash, response_body FROM idempotency_keys "
+                        "WHERE tenant_id = %s::uuid AND subject_id = %s "
+                        "AND idempotency_key = %s FOR UPDATE",
+                        (tenant, subject_id, key),
+                    )
+                    existing = cursor.fetchone()
+                    if existing is None:
+                        raise RuntimeError("idempotency_record_disappeared")
+                    if isinstance(existing, dict):
+                        old_hash = existing["request_hash"]
+                        response_body = existing["response_body"]
+                    else:
+                        old_hash, response_body = existing
+                    if bytes(old_hash) != request_hash:
+                        raise IdempotencyConflict("idempotency_key_payload_mismatch")
+                    if response_body is None:
+                        raise RuntimeError("idempotency_record_incomplete")
+                    return response_body
+
+                cursor.execute(
+                    "SELECT id::text AS id, state FROM tasks "
+                    "WHERE tenant_id = %s::uuid AND owner_subject = %s "
+                    "AND id = %s::uuid FOR UPDATE",
+                    (tenant, subject_id, task),
+                )
+                current = cursor.fetchone()
+                if current is None:
+                    raise LookupError("task_not_found")
+                if isinstance(current, dict):
+                    current_state = current["state"]
+                else:
+                    current_state = current[1]
+                accepted_state = validate_transition(current_state, next_state)
+
+                cursor.execute(
+                    "UPDATE tasks SET state = %s, updated_at = now() "
+                    "WHERE tenant_id = %s::uuid AND owner_subject = %s "
+                    "AND id = %s::uuid "
+                    "RETURNING id::text AS id, title, description, priority, state, "
+                    "created_at, updated_at",
+                    (accepted_state, tenant, subject_id, task),
+                )
+                updated = self._mapping(cursor, cursor.fetchone())
+                cursor.execute(
+                    "INSERT INTO audit_outbox "
+                    "(tenant_id, actor_subject, action, resource_type, resource_id, "
+                    "outcome, request_id, metadata) "
+                    "VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s::jsonb)",
+                    (tenant, subject_id, "task.transition", "task", task,
+                     "succeeded", request_id,
+                     json.dumps({"from_state": current_state,
+                                 "to_state": accepted_state, "reason": reason},
+                                separators=(",", ":"), ensure_ascii=False)),
+                )
+                response_json = json.dumps(updated, default=str, separators=(",", ":"))
+                cursor.execute(
+                    "UPDATE idempotency_keys SET response_status = 200, "
+                    "response_body = %s::jsonb "
+                    "WHERE tenant_id = %s::uuid AND subject_id = %s "
+                    "AND idempotency_key = %s",
+                    (response_json, tenant, subject_id, key),
+                )
+        finally:
+            close = getattr(connection, "close", None)
+            if callable(close):
+                close()
+        return updated
+
     def create_task(self, tenant_id, subject_id, title, request_id,
                     description=None, priority="normal", idempotency_key=None):
         """Create a task, atomically recording audit and optional replay data.
