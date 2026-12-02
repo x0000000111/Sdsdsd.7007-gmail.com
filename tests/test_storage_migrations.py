@@ -7,6 +7,33 @@ from saada.storage import TaskRepository
 
 
 class TaskRepositoryMigrationTests(unittest.TestCase):
+    def test_backup_is_integrity_checked_and_restores_task_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "source.sqlite3"
+            backup = Path(directory) / "backup.sqlite3"
+            repository = TaskRepository(str(database))
+            try:
+                repository.create("user-a", "task-1", "important task")
+                returned_path = repository.backup_to(backup)
+                self.assertEqual(returned_path, str(backup.resolve()))
+
+                restored = sqlite3.connect(backup)
+                try:
+                    self.assertEqual(
+                        restored.execute("PRAGMA integrity_check").fetchone()[0], "ok"
+                    )
+                    row = restored.execute(
+                        "SELECT owner_id,task_id,title FROM tasks"
+                    ).fetchone()
+                    self.assertEqual(row, ("user-a", "task-1", "important task"))
+                finally:
+                    restored.close()
+
+                with self.assertRaisesRegex(ValueError, "backup_destination_is_source"):
+                    repository.backup_to(database)
+            finally:
+                repository.close()
+
     def test_legacy_rows_are_quarantined_and_tenant_ids_are_independent(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "legacy.sqlite3"
