@@ -64,6 +64,12 @@ class TaskRepository:
     def create(self, owner_id, task_id, title):
         if not isinstance(owner_id, str) or not owner_id.strip():
             raise ValueError("owner_id_required")
+        if not isinstance(task_id, str) or not task_id.strip() or len(task_id.strip()) > 128:
+            raise ValueError("invalid_task_id")
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 200:
+            raise ValueError("invalid_title")
+        task_id = task_id.strip()
+        title = title.strip()
         now = datetime.now(timezone.utc).isoformat()
         with self._lock:
             try:
