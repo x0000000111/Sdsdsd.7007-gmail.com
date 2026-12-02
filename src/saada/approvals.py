@@ -54,7 +54,8 @@ class ApprovalStore:
     def consume(self, approval_id, *, subject, action, resource, reviewer_token):
         try:
             approved_by = self._verified_reviewer(reviewer_token)
-        except (PermissionError, ValueError, TypeError):
+        except Exception:
+            # Identity provider errors must never bypass the approval gate.
             return False
         if not all(isinstance(v, str) and v.strip() for v in
                    (approval_id, subject, action, resource)):
