@@ -75,7 +75,7 @@ class ApprovalGateTests(unittest.TestCase):
                                resource=" staging ", approved_by=" human-1 ",
                                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
         self.assertTrue(store.consume(approval.approval_id, subject="svc-1",
-                                      action="deploy", resource="staging"))
+                                      action="deploy", resource="staging", approved_by="human-1"))
         store.close()
 
     def test_naive_expiry_is_rejected(self):
