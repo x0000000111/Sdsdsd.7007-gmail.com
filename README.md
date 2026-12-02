@@ -1,5 +1,14 @@
 # SAADA Internal Engine
 
+## Rebuild implementation baseline
+
+- Canonical API contract: [contracts/openapi.yaml](contracts/openapi.yaml)
+- PostgreSQL tenant-scoped schema and transactional audit outbox: [database/migrations/0001_initial.sql](database/migrations/0001_initial.sql)
+- Execution and release gates: [docs/implementation-sequence.md](docs/implementation-sequence.md)
+- Architecture decision: [docs/cloud-native-rebuild-architecture.md](docs/cloud-native-rebuild-architecture.md)
+
+These are reviewed implementation foundations, not evidence of provisioned cloud infrastructure or a production deployment.
+
 ## Cloud-native rebuild
 
 The proposed production architecture and gated implementation sequence are documented in [the cloud-native rebuild ADR](docs/cloud-native-rebuild-architecture.md). This is a design baseline, not a claim that cloud infrastructure has been provisioned or deployed.
