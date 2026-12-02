@@ -3,6 +3,7 @@ import json
 import unittest
 
 from saada.api import SaadaApplication
+from saada.audit import AuditLog
 from saada.storage import TaskRepository
 
 
@@ -53,6 +54,31 @@ class ApiSecurityTests(unittest.TestCase):
 
     def app(self):
         return SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
+
+    def test_authenticated_api_actions_are_written_to_audit_log(self):
+        audit = AuditLog()
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, audit)
+        status, _, _ = call_app(app)
+        self.assertTrue(status.startswith("200"))
+        self.claims["saada_role"] = "operator"
+        status, _, _ = call_app(app, method="POST",
+                                body={"task_id": "audited-1", "title": "Audited"})
+        self.assertTrue(status.startswith("201"))
+        rows = audit.db.execute(
+            "SELECT actor, action, outcome FROM audit_events ORDER BY seq"
+        ).fetchall()
+        self.assertEqual(rows, [
+            ("user-1", "list_tasks", "authorized"),
+            ("user-1", "create_task", "authorized"),
+        ])
+        self.assertTrue(audit.verify())
+        audit.close()
+
+    def test_malformed_role_claim_is_denied_without_server_error(self):
+        self.claims["saada_role"] = ["operator"]
+        status, payload, _ = call_app(self.app())
+        self.assertTrue(status.startswith("403"))
+        self.assertEqual(payload["error"], "role_denied")
 
     def test_missing_verifier_denies_access(self):
         status, _, _ = call_app(SaadaApplication(self.repo), token="anything")
