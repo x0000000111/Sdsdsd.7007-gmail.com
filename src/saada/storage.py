@@ -92,14 +92,14 @@ class TaskRepository:
         if not isinstance(destination, (str, os.PathLike)) or not str(destination).strip():
             raise ValueError("backup_destination_required")
         target = Path(destination).expanduser().resolve()
-        source = self._db.execute("PRAGMA database_list").fetchone()["file"]
-        if source and Path(source).expanduser().resolve() == target:
-            raise ValueError("backup_destination_is_source")
         if not target.parent.is_dir():
             raise ValueError("backup_directory_missing")
 
         temporary_path = None
         with self._lock:
+            source = self._db.execute("PRAGMA database_list").fetchone()["file"]
+            if source and Path(source).expanduser().resolve() == target:
+                raise ValueError("backup_destination_is_source")
             try:
                 descriptor, temporary_name = tempfile.mkstemp(
                     prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent)
