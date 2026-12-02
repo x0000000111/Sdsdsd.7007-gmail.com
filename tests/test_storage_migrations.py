@@ -47,6 +47,44 @@ class TaskRepositoryMigrationTests(unittest.TestCase):
             finally:
                 repository.close()
 
+    def test_backup_atomically_replaces_existing_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "source.sqlite3"
+            backup = Path(directory) / "backup.sqlite3"
+            backup.write_bytes(b"old incomplete backup")
+            repository = TaskRepository(str(database))
+            try:
+                repository.create("user-a", "task-1", "verified content")
+                repository.backup_to(backup)
+                restored = sqlite3.connect(backup)
+                try:
+                    self.assertEqual(
+                        restored.execute("PRAGMA integrity_check").fetchone()[0], "ok"
+                    )
+                    self.assertEqual(
+                        restored.execute("SELECT title FROM tasks").fetchone()[0],
+                        "verified content",
+                    )
+                finally:
+                    restored.close()
+                self.assertEqual(
+                    list(Path(directory).glob(".backup.sqlite3.*.tmp")), []
+                )
+            finally:
+                repository.close()
+
+    def test_backup_rejects_missing_directory_without_creating_temp_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "source.sqlite3"
+            missing = Path(directory) / "missing"
+            repository = TaskRepository(str(database))
+            try:
+                with self.assertRaisesRegex(ValueError, "backup_directory_missing"):
+                    repository.backup_to(missing / "backup.sqlite3")
+                self.assertEqual(list(Path(directory).iterdir()), [database])
+            finally:
+                repository.close()
+
     def test_backup_captures_all_completed_concurrent_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "source.sqlite3"
