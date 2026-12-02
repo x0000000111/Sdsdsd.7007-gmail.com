@@ -32,3 +32,18 @@ All connectors start unconfigured and read-only. No cloud resources, IAM, billin
 ## Production blockers
 
 Configure a real identity tenant and MFA policy, deploy under a least-privilege runtime identity, add remote audit retention, secrets management, tenant isolation, backup/restore tests, branch protection, dependency scanning and independent security review before production.
+
+
+## Audit integrity key
+
+For protection against an attacker who can rewrite the SQLite audit database, configure
+`SAADA_AUDIT_HMAC_KEY` as a random secret of at least 32 bytes. Keep this secret outside
+the database and outside source control (for example, in a managed secret store). The
+application uses HMAC-SHA256 for audit events when the key is present. Without the key,
+the audit log uses an unkeyed hash chain only; that detects partial edits but does not
+protect against a complete chain rewrite. Key rotation requires a separately designed
+checkpoint/verification procedure and is not automatic.
+
+Approval issuance and redemption require a token verified by the configured identity
+verifier, with the `saada_role=security_reviewer` claim. Caller-supplied reviewer IDs
+and roles are not accepted as proof of identity.
