@@ -64,13 +64,14 @@ class SaadaApplication:
                 if not is_allowed(role, "list_tasks"):
                     self._audit(claims, "list_tasks", "denied")
                     return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
-                self._audit(claims, "list_tasks", "authorized")
+                tasks = self.repository.list_for_owner(claims["sub"])
+                self._audit(claims, "list_tasks", "succeeded")
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
                     {"error": "audit_unavailable"},
                 )
-            return self._response(start_response, "200 OK", {"tasks": self.repository.list_for_owner(claims["sub"])})
+            return self._response(start_response, "200 OK", {"tasks": tasks})
 
         if not is_allowed(role, "create_task"):
             try:
@@ -112,6 +113,26 @@ class SaadaApplication:
                     {"error": "audit_unavailable"},
                 )
             task = self.repository.create(claims["sub"], task_id.strip(), title.strip())
+            self._audit(claims, "create_task", "succeeded")
             return self._response(start_response, "201 Created", {"task": task})
         except (ValueError, UnicodeError) as exc:
+            try:
+                self._audit(claims, "create_task", "failed")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable"},
+                )
             return self._response(start_response, "400 Bad Request", {"error": str(exc)})
+        except Exception:
+            try:
+                self._audit(claims, "create_task", "failed")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable"},
+                )
+            return self._response(
+                start_response, "500 Internal Server Error",
+                {"error": "task_creation_failed"},
+            )
