@@ -1,6 +1,9 @@
 """SQLite task repository with per-identity tenant scoping."""
+import os
 import sqlite3
+import tempfile
 import threading
+from pathlib import Path
 from datetime import datetime, timezone
 
 
@@ -83,6 +86,43 @@ class TaskRepository:
                 (owner_id,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def backup_to(self, destination):
+        """Create and verify an atomic SQLite backup at destination."""
+        if not isinstance(destination, (str, os.PathLike)) or not str(destination).strip():
+            raise ValueError("backup_destination_required")
+        target = Path(destination).expanduser().resolve()
+        source = self._db.execute("PRAGMA database_list").fetchone()["file"]
+        if source and Path(source).expanduser().resolve() == target:
+            raise ValueError("backup_destination_is_source")
+        if not target.parent.is_dir():
+            raise ValueError("backup_directory_missing")
+
+        temporary_path = None
+        with self._lock:
+            try:
+                descriptor, temporary_name = tempfile.mkstemp(
+                    prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent)
+                )
+                os.close(descriptor)
+                temporary_path = Path(temporary_name)
+                backup_db = sqlite3.connect(str(temporary_path))
+                try:
+                    self._db.backup(backup_db)
+                    integrity = backup_db.execute("PRAGMA integrity_check").fetchone()
+                    if not integrity or integrity[0] != "ok":
+                        raise sqlite3.DatabaseError("backup_integrity_check_failed")
+                finally:
+                    backup_db.close()
+                os.replace(str(temporary_path), str(target))
+                temporary_path = None
+            finally:
+                if temporary_path is not None:
+                    try:
+                        temporary_path.unlink()
+                    except FileNotFoundError:
+                        pass
+        return str(target)
 
     def close(self):
         with self._lock:
