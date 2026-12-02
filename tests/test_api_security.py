@@ -93,6 +93,22 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual([task["task_id"] for task in payload["tasks"]],
                          ["tenant-a-task"])
 
+    def test_task_ids_are_unique_per_tenant_not_globally(self):
+        self.claims["saada_role"] = "operator"
+        status, _, _ = call_app(
+            self.app(), method="POST",
+            body={"task_id": "same-id", "title": "User one"},
+        )
+        self.assertTrue(status.startswith("201"))
+        self.claims["sub"] = "user-2"
+        status, _, _ = call_app(
+            self.app(), method="POST",
+            body={"task_id": "same-id", "title": "User two"},
+        )
+        self.assertTrue(status.startswith("201"))
+        status, payload, _ = call_app(self.app())
+        self.assertEqual([task["title"] for task in payload["tasks"]], ["User two"])
+
     def test_client_cannot_choose_task_owner(self):
         self.claims["saada_role"] = "operator"
         status, _, _ = call_app(
