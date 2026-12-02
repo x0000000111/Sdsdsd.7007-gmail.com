@@ -110,11 +110,18 @@
       taskResults.appendChild(empty);
       return;
     }
+    const transitions = {
+      pending: [["in_progress", "بدء"], ["cancelled", "إلغاء"]],
+      in_progress: [["blocked", "تعليق"], ["completed", "إكمال"], ["cancelled", "إلغاء"]],
+      blocked: [["in_progress", "استئناف"], ["cancelled", "إلغاء"]],
+      completed: [],
+      cancelled: []
+    };
     const table = document.createElement("table");
     table.className = "task-table";
     const head = document.createElement("thead");
     const headerRow = document.createElement("tr");
-    ["المعرّف", "المهمة", "الحالة", "الأولوية"].forEach(label => {
+    ["المعرّف", "المهمة", "الحالة", "الأولوية", "الإجراء"].forEach(label => {
       const th = document.createElement("th");
       th.textContent = label;
       headerRow.appendChild(th);
@@ -136,10 +143,74 @@
         }
         row.appendChild(cell);
       }
+      const actionCell = document.createElement("td");
+      const allowed = transitions[task.state] || [];
+      if (!allowed.length) {
+        actionCell.textContent = "مغلقة";
+      } else {
+        for (const [nextState, label] of allowed) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "secondary task-action";
+          button.dataset.taskAction = "transition";
+          button.dataset.taskId = task.task_id;
+          button.dataset.nextState = nextState;
+          button.textContent = label;
+          actionCell.appendChild(button);
+        }
+      }
+      row.appendChild(actionCell);
       body.appendChild(row);
     }
     table.appendChild(body);
     taskResults.appendChild(table);
+  }
+
+  async function apiCall(path, method, data) {
+    if (!sessionToken) throw new Error("أدخل رمز الوصول أولاً.");
+    if (taskRequestController) taskRequestController.abort();
+    const controller = new AbortController();
+    taskRequestController = controller;
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const headers = { "Accept": "application/json", "Authorization": "Bearer " + sessionToken };
+    const options = {
+      method, credentials: "same-origin", cache: "no-store", headers, signal: controller.signal
+    };
+    if (data !== undefined) {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(data);
+    }
+    try {
+      const response = await fetch(path, options);
+      let payload = {};
+      try { payload = await response.json(); } catch (_) { /* handled as an empty error payload */ }
+      if (response.status === 401) {
+        sessionToken = null;
+        throw new Error("رمز الوصول مرفوض. أعد إدخاله.");
+      }
+      if (!response.ok) throw new Error(payload.message || ("HTTP " + response.status));
+      return payload;
+    } finally {
+      clearTimeout(timer);
+      if (taskRequestController === controller) taskRequestController = null;
+    }
+  }
+
+  async function refreshTasks() {
+    taskMessage.textContent = "جارٍ جلب المهام…";
+    try {
+      const payload = await apiCall("/v1/tasks", "GET");
+      if (!payload || !Array.isArray(payload.items)) throw new Error("صيغة استجابة المهام غير متوقعة.");
+      renderTasks(payload.items);
+      taskMessage.textContent = "تم جلب " + payload.items.length + " مهمة من قاعدة البيانات.";
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      const box = document.createElement("div");
+      box.className = "task-error";
+      box.textContent = err.message;
+      taskResults.replaceChildren(box);
+      taskMessage.textContent = "تعذر جلب المهام.";
+    }
   }
 
   authForm.addEventListener("submit", async e => {
@@ -150,42 +221,58 @@
       taskMessage.textContent = "رمز الوصول غير صالح؛ يلزم 32 حرفاً على الأقل.";
       return;
     }
-    if (taskRequestController) taskRequestController.abort();
     sessionToken = supplied;
-    taskMessage.textContent = "جارٍ جلب المهام من API المحلي…";
-    const controller = new AbortController();
-    taskRequestController = controller;
-    const timer = setTimeout(() => controller.abort(), 4000);
+    await refreshTasks();
+  });
+
+  const createForm = document.getElementById("task-create-form");
+  createForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!sessionToken) {
+      taskMessage.textContent = "أدخل رمز الوصول قبل إنشاء مهمة.";
+      return;
+    }
+    const formData = new FormData(createForm);
+    const data = {
+      task_id: String(formData.get("task_id") || "").trim(),
+      title: String(formData.get("title") || "").trim(),
+      description: String(formData.get("description") || "").trim(),
+      priority: Number(formData.get("priority"))
+    };
+    const submit = createForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
     try {
-      const response = await fetch("/v1/tasks", {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Accept": "application/json", "Authorization": "Bearer " + sessionToken },
-        signal: controller.signal
-      });
-      const payload = await response.json();
-      if (taskRequestController !== controller || sessionToken !== supplied) return;
-      if (response.status === 401) {
-        sessionToken = null;
-        throw new Error("رمز الوصول مرفوض. تحقق منه ثم حاول مجدداً.");
-      }
-      if (!response.ok) throw new Error(payload.message || ("HTTP " + response.status));
-      if (!payload || !Array.isArray(payload.items)) throw new Error("صيغة استجابة المهام غير متوقعة.");
-      renderTasks(payload.items);
-      taskMessage.textContent = "تم جلب " + payload.items.length + " مهمة. وضع القراءة فقط مفعّل.";
+      await apiCall("/v1/tasks", "POST", data);
+      createForm.reset();
+      taskMessage.textContent = "تم إنشاء المهمة. جارٍ تحديث القائمة…";
+      await refreshTasks();
     } catch (err) {
-      if (taskRequestController !== controller) return;
-      const box = document.createElement("div");
-      box.className = "task-error";
-      box.textContent = err.name === "AbortError" ? "انتهت مهلة الاتصال بخادم SAADA." : err.message;
-      taskResults.replaceChildren(box);
-      if (err.name === "AbortError") taskMessage.textContent = "تعذر إكمال الطلب.";
+      taskMessage.textContent = err.name === "AbortError" ? "انتهت مهلة إنشاء المهمة." : err.message;
     } finally {
-      clearTimeout(timer);
-      if (taskRequestController === controller) taskRequestController = null;
+      submit.disabled = false;
     }
   });
 
-  // No browser storage, shell execution, third-party requests, or API writes.
+  taskResults.addEventListener("click", async e => {
+    const button = e.target.closest("[data-task-action='transition']");
+    if (!button) return;
+    if (!sessionToken) {
+      taskMessage.textContent = "انتهت الجلسة؛ أدخل رمز الوصول مجدداً.";
+      return;
+    }
+    const taskId = button.dataset.taskId;
+    const nextState = button.dataset.nextState;
+    if (!taskId || !nextState) return;
+    button.disabled = true;
+    try {
+      await apiCall("/v1/tasks/" + encodeURIComponent(taskId) + "/transitions", "POST", { state: nextState });
+      taskMessage.textContent = "تم تحديث حالة المهمة. جارٍ تحديث القائمة…";
+      await refreshTasks();
+    } catch (err) {
+      taskMessage.textContent = err.name === "AbortError" ? "انتهت مهلة تحديث المهمة." : err.message;
+      button.disabled = false;
+    }
+  });
+
+  // No browser storage, shell execution, or third-party requests. Task writes require an explicit user action and the authenticated local API.
 })();
