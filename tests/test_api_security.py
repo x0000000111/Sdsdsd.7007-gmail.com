@@ -46,6 +46,7 @@ class BrokenAuditLog:
 class ApiSecurityTests(unittest.TestCase):
     def setUp(self):
         self.repo = TaskRepository()
+        self.audit = AuditLog()
         self.project = "saada-test-project"
         self.claims = {
             "iss": "https://securetoken.google.com/" + self.project,
@@ -55,10 +56,13 @@ class ApiSecurityTests(unittest.TestCase):
         }
 
     def tearDown(self):
+        self.audit.close()
         self.repo.close()
 
     def app(self):
-        return SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
+        return SaadaApplication(
+            self.repo, FakeVerifier(self.claims), self.project, self.audit
+        )
 
     def test_authenticated_api_actions_are_written_to_audit_log(self):
         audit = AuditLog()
@@ -78,6 +82,21 @@ class ApiSecurityTests(unittest.TestCase):
         ])
         self.assertTrue(audit.verify())
         audit.close()
+
+    def test_missing_audit_log_fails_closed_for_reads_and_writes(self):
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
+        status, payload, _ = call_app(app)
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "audit_unavailable")
+
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(
+            app, method="POST",
+            body={"task_id": "no-audit", "title": "Must not be stored"},
+        )
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "audit_unavailable")
+        self.assertEqual(self.repo.list_for_owner("user-1"), [])
 
     def test_audit_failure_fails_closed_for_reads_and_writes(self):
         app = SaadaApplication(
