@@ -1,0 +1,45 @@
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from saada.approvals import ApprovalStore
+from saada.audit import AuditLog
+from saada.connectors.base import ReadOnlyConnector
+from saada.policy import is_allowed
+
+
+class SecurityCoreTests(unittest.TestCase):
+    def test_unknown_roles_and_actions_are_denied(self):
+        self.assertFalse(is_allowed("owner", "deploy"))
+        self.assertFalse(is_allowed("operator", "change_iam"))
+        self.assertTrue(is_allowed("reader", "list_tasks"))
+
+    def test_approval_is_exact_and_single_use(self):
+        store = ApprovalStore()
+        approval = store.issue(subject="user-1", action="deploy", resource="staging",
+                               approved_by="reviewer-1",
+                               expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
+        self.assertFalse(store.consume(approval.approval_id, subject="user-1",
+                                       action="deploy", resource="production"))
+        self.assertTrue(store.consume(approval.approval_id, subject="user-1",
+                                      action="deploy", resource="staging"))
+        self.assertFalse(store.consume(approval.approval_id, subject="user-1",
+                                       action="deploy", resource="staging"))
+        store.close()
+
+    def test_audit_chain_verifies(self):
+        audit = AuditLog()
+        audit.append(actor="user-1", action="inspect", resource="repo", outcome="allowed")
+        audit.append(actor="user-1", action="deploy", resource="prod", outcome="denied")
+        self.assertTrue(audit.verify())
+        audit.close()
+
+    def test_connector_fails_closed_for_writes(self):
+        connector = ReadOnlyConnector()
+        self.assertEqual(connector.health()["mode"], "read_only")
+        with self.assertRaises(PermissionError):
+            connector.write("resource", {"value": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()
