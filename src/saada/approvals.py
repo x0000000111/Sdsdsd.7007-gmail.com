@@ -1,4 +1,4 @@
-"""SQLite-backed, single-use, operation-scoped approval records."""
+"""SQLite-backed, single-use approvals issued only from verified reviewer tokens."""
 import secrets
 import sqlite3
 import threading
@@ -7,9 +7,10 @@ from types import SimpleNamespace
 
 
 class ApprovalStore:
-    def __init__(self, path=":memory:"):
+    def __init__(self, path=":memory:", identity_verifier=None):
         self.db = sqlite3.connect(path, check_same_thread=False)
         self._lock = threading.RLock()
+        self._identity_verifier = identity_verifier
         self.db.execute("""CREATE TABLE IF NOT EXISTS approvals (
             approval_id TEXT PRIMARY KEY, subject TEXT NOT NULL, action TEXT NOT NULL,
             resource TEXT NOT NULL, approved_by TEXT NOT NULL, expires_at TEXT NOT NULL,
@@ -17,15 +18,24 @@ class ApprovalStore:
         )""")
         self.db.commit()
 
-    def issue(self, *, subject, action, resource, approved_by, expires_at):
-        if not all(isinstance(v, str) and v.strip() for v in
-                   (subject, action, resource, approved_by)):
+    def _verified_reviewer(self, token):
+        if not isinstance(token, str) or not token.strip() or self._identity_verifier is None:
+            raise PermissionError("verified_reviewer_identity_required")
+        claims = self._identity_verifier.verify(token.strip())
+        if (not isinstance(claims, dict)
+                or claims.get("saada_role") != "security_reviewer"
+                or not isinstance(claims.get("sub"), str)
+                or not claims["sub"].strip()):
+            raise PermissionError("security_reviewer_role_required")
+        return claims["sub"].strip()
+
+    def issue(self, *, subject, action, resource, reviewer_token, expires_at):
+        # The issuer is derived from a verified token; callers cannot nominate
+        # an arbitrary reviewer id or role.
+        approved_by = self._verified_reviewer(reviewer_token)
+        if not all(isinstance(v, str) and v.strip() for v in (subject, action, resource)):
             raise ValueError("approval_fields_required")
-        # Canonicalize identifiers before comparison and persistence so
-        # whitespace cannot disguise a self-approval or split one identity.
-        subject, action, resource, approved_by = (
-            value.strip() for value in (subject, action, resource, approved_by)
-        )
+        subject, action, resource = (v.strip() for v in (subject, action, resource))
         if subject == approved_by:
             raise ValueError("self_approval_forbidden")
         if not isinstance(expires_at, datetime) or expires_at.tzinfo is None:
@@ -41,13 +51,16 @@ class ApprovalStore:
             self.db.commit()
         return SimpleNamespace(approval_id=approval_id)
 
-    def consume(self, approval_id, *, subject, action, resource, approved_by):
-        if not all(isinstance(v, str) and v.strip() for v in
-                   (approval_id, subject, action, resource, approved_by)):
+    def consume(self, approval_id, *, subject, action, resource, reviewer_token):
+        try:
+            approved_by = self._verified_reviewer(reviewer_token)
+        except (PermissionError, ValueError, TypeError):
             return False
-        approval_id, subject, action, resource, approved_by = (
-            value.strip() for value in
-            (approval_id, subject, action, resource, approved_by)
+        if not all(isinstance(v, str) and v.strip() for v in
+                   (approval_id, subject, action, resource)):
+            return False
+        approval_id, subject, action, resource = (
+            v.strip() for v in (approval_id, subject, action, resource)
         )
         now = datetime.now(timezone.utc).isoformat()
         with self._lock:
