@@ -12,11 +12,12 @@ class SaadaApplication:
         self._audit_log = audit_log
 
     def _audit(self, claims, action, outcome):
-        if self._audit_log is not None:
-            self._audit_log.append(
-                actor=claims["sub"], action=action,
-                resource="/v1/tasks", outcome=outcome,
-            )
+        if self._audit_log is None:
+            raise RuntimeError("audit_unavailable")
+        self._audit_log.append(
+            actor=claims["sub"], action=action,
+            resource="/v1/tasks", outcome=outcome,
+        )
 
     def _response(self, start_response, status, payload):
         body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -59,10 +60,10 @@ class SaadaApplication:
             return self._response(start_response, "403 Forbidden", {"error": "role_denied"})
 
         if method == "GET":
-            if not is_allowed(role, "list_tasks"):
-                self._audit(claims, "list_tasks", "denied")
-                return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
             try:
+                if not is_allowed(role, "list_tasks"):
+                    self._audit(claims, "list_tasks", "denied")
+                    return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
                 self._audit(claims, "list_tasks", "authorized")
             except Exception:
                 return self._response(
@@ -72,7 +73,13 @@ class SaadaApplication:
             return self._response(start_response, "200 OK", {"tasks": self.repository.list_for_owner(claims["sub"])})
 
         if not is_allowed(role, "create_task"):
-            self._audit(claims, "create_task", "denied")
+            try:
+                self._audit(claims, "create_task", "denied")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable"},
+                )
             return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
         try:
             content_type = environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
