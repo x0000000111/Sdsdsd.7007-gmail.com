@@ -12,21 +12,37 @@ class ApprovalGateTests(unittest.TestCase):
                                approved_by="human-1",
                                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
         gate = ApprovalGate(store)
-        denied = gate.authorize(role="operator", subject="svc-1", action="deploy",
+        denied = gate.authorize(role="operator", reviewer_id="human-1", subject="svc-1", action="deploy",
                                 resource="staging", approval_id=approval.approval_id)
         self.assertFalse(denied.allowed)
-        wrong_resource = gate.authorize(role="security_reviewer", subject="svc-1",
+        wrong_resource = gate.authorize(role="security_reviewer", reviewer_id="human-1", subject="svc-1",
                                         action="deploy", resource="production",
                                         approval_id=approval.approval_id)
         self.assertFalse(wrong_resource.allowed)
-        allowed = gate.authorize(role="security_reviewer", subject="svc-1",
+        allowed = gate.authorize(role="security_reviewer", reviewer_id="human-1", subject="svc-1",
                                  action="deploy", resource="staging",
                                  approval_id=approval.approval_id)
         self.assertTrue(allowed.allowed)
-        replay = gate.authorize(role="security_reviewer", subject="svc-1",
+        replay = gate.authorize(role="security_reviewer", reviewer_id="human-1", subject="svc-1",
                                 action="deploy", resource="staging",
                                 approval_id=approval.approval_id)
         self.assertFalse(replay.allowed)
+        store.close()
+
+    def test_approval_cannot_be_redeemed_by_a_different_reviewer(self):
+        store = ApprovalStore()
+        approval = store.issue(subject="svc-1", action="deploy", resource="staging",
+                               approved_by="reviewer-a",
+                               expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
+        gate = ApprovalGate(store)
+        denied = gate.authorize(role="security_reviewer", reviewer_id="reviewer-b",
+                                subject="svc-1", action="deploy", resource="staging",
+                                approval_id=approval.approval_id)
+        self.assertFalse(denied.allowed)
+        allowed = gate.authorize(role="security_reviewer", reviewer_id="reviewer-a",
+                                 subject="svc-1", action="deploy", resource="staging",
+                                 approval_id=approval.approval_id)
+        self.assertTrue(allowed.allowed)
         store.close()
 
     def test_expired_approval_cannot_be_issued(self):
