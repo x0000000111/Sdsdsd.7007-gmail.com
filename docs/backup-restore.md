@@ -36,6 +36,11 @@ protected record and verify it during restore.
 - These guarantees depend on Linux procfs and filesystem hard-link/fsync
   semantics. Filesystems with unusual semantics may reject operations; such
   failures are surfaced rather than falling back to unsafe path operations.
+- Explicitly named mount points are traversed as ordinary directory components;
+  this helper does not impose a single-filesystem or mount-namespace boundary.
+  If mount isolation is required, enforce it in the runtime.
+- Hard links must be supported by the destination filesystem. Cross-filesystem
+  publication is not attempted; the operation fails closed.
 
 ## Operational limits
 
