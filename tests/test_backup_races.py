@@ -53,6 +53,41 @@ class BackupRaceTests(unittest.TestCase):
                 self.assertGreaterEqual(count, 1)
                 self.assertLessEqual(count, 301)
 
+    def test_backup_includes_committed_wal_sentinel(self):
+        """A pinned proc-fd SQLite source must include committed WAL pages."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "wal-sentinel.sqlite3"
+            destination = root / "wal-sentinel-backup.sqlite3"
+            writer = sqlite3.connect(source)
+            try:
+                writer.execute("PRAGMA journal_mode=WAL")
+                writer.execute("PRAGMA wal_autocheckpoint=0")
+                writer.execute(
+                    "CREATE TABLE records (marker TEXT PRIMARY KEY NOT NULL)"
+                )
+                writer.commit()
+                sentinel = "committed-before-backup-7f3c9a"
+                writer.execute("INSERT INTO records VALUES (?)", (sentinel,))
+                writer.commit()
+
+                wal_path = Path(str(source) + "-wal")
+                self.assertTrue(wal_path.exists(), "test requires an active WAL file")
+                self.assertGreater(wal_path.stat().st_size, 0)
+
+                backup_database(source, destination)
+
+                with sqlite3.connect(destination) as restored:
+                    self.assertEqual(
+                        restored.execute(
+                            "SELECT marker FROM records WHERE marker = ?", (sentinel,)
+                        ).fetchone(),
+                        (sentinel,),
+                        "backup omitted a committed record stored in the WAL",
+                    )
+            finally:
+                writer.close()
+
     def test_unsafe_shared_writable_destination_parent_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
