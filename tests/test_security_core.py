@@ -21,11 +21,11 @@ class SecurityCoreTests(unittest.TestCase):
                                approved_by="reviewer-1",
                                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
         self.assertFalse(store.consume(approval.approval_id, subject="user-1",
-                                       action="deploy", resource="production"))
+                                       action="deploy", resource="production", approved_by="reviewer-1"))
         self.assertTrue(store.consume(approval.approval_id, subject="user-1",
-                                      action="deploy", resource="staging"))
+                                      action="deploy", resource="staging", approved_by="reviewer-1"))
         self.assertFalse(store.consume(approval.approval_id, subject="user-1",
-                                       action="deploy", resource="staging"))
+                                       action="deploy", resource="staging", approved_by="reviewer-1"))
         store.close()
 
     def test_audit_chain_verifies(self):
