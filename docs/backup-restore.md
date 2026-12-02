@@ -15,7 +15,10 @@ Both operations reject symlink source files and existing destinations. The
 destination is built in its parent directory and published using exclusive
 hard-link creation, so an existing file is never overwritten. The parent
 directory must already exist. Keep the returned digest in a separately
-protected record and verify it during restore.
+protected record and verify it during restore. Restore rejects backup files that
+are group- or other-writable: the verified bytes must not be mutable by another
+local account between digest verification and SQLite reading. Processes sharing
+the same uid remain inside the documented trusted boundary.
 
 ## Filesystem security model
 
