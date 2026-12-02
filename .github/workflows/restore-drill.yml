@@ -1,0 +1,98 @@
+name: SAADA isolated SQLite restore drill
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/restore-drill.yml"
+      - "src/saada/backup.py"
+      - "src/saada/_safe_fs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saada-restore-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-linux-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Run isolated WAL backup and restore drill
+        env:
+          PYTHONPATH: src
+        run: |
+          python - <<'PY'
+          import hashlib
+          import sqlite3
+          import tempfile
+          from pathlib import Path
+
+          from saada.backup import BackupError, backup_database, restore_database
+
+          with tempfile.TemporaryDirectory(prefix="saada-restore-drill-") as tmp:
+              root = Path(tmp)
+              source = root / "source.sqlite3"
+              with sqlite3.connect(source) as db:
+                  mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+                  assert mode.lower() == "wal", mode
+                  db.execute("CREATE TABLE sentinel (value TEXT NOT NULL)")
+                  db.execute("INSERT INTO sentinel VALUES ('snapshot-before-change')")
+                  db.commit()
+
+              snapshot = root / "snapshot.sqlite3"
+              digest = backup_database(source, snapshot)
+              assert digest == hashlib.sha256(snapshot.read_bytes()).hexdigest()
+
+              # Prove the restored snapshot is the earlier consistent state.
+              with sqlite3.connect(source) as db:
+                  db.execute("INSERT INTO sentinel VALUES ('after-snapshot')")
+                  db.commit()
+
+              restored = root / "restored.sqlite3"
+              restored_digest = restore_database(
+                  snapshot, restored, expected_sha256=digest
+              )
+              assert restored_digest == hashlib.sha256(restored.read_bytes()).hexdigest()
+              with sqlite3.connect(restored) as db:
+                  assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+                  rows = db.execute(
+                      "SELECT value FROM sentinel ORDER BY rowid"
+                  ).fetchall()
+                  assert rows == [("snapshot-before-change",)], rows
+
+              # Digest mismatch must fail closed without creating a destination.
+              mismatch_target = root / "mismatch.sqlite3"
+              try:
+                  restore_database(snapshot, mismatch_target, expected_sha256="0" * 64)
+              except BackupError:
+                  pass
+              else:
+                  raise AssertionError("digest mismatch was accepted")
+              assert not mismatch_target.exists()
+
+              # Group/other-writable backup must be rejected.
+              writable = root / "writable.sqlite3"
+              writable.write_bytes(snapshot.read_bytes())
+              writable.chmod(0o666)
+              writable_target = root / "writable-restore.sqlite3"
+              try:
+                  restore_database(
+                      writable, writable_target,
+                      expected_sha256=hashlib.sha256(writable.read_bytes()).hexdigest(),
+                  )
+              except BackupError as exc:
+                  assert "backup_file_must_not_be_group_or_other_writable" in str(exc)
+              else:
+                  raise AssertionError("writable backup was accepted")
+              assert not writable_target.exists()
+
+          print("PASS: WAL snapshot, digest, isolated restore, integrity, mismatch rejection, writable-file rejection")
+          PY
