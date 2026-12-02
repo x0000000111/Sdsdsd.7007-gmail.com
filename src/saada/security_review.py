@@ -133,7 +133,11 @@ def _text_findings(path: str, text: str) -> list[Finding]:
 
 def scan(root: str | os.PathLike[str]) -> ReviewReport:
     """Scan regular text files under root without following symlinks or executing code."""
-    base = Path(root).expanduser().resolve(strict=True)
+    candidate = Path(root).expanduser()
+    try:
+        base = candidate.resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise ValueError("review_root_must_be_directory") from exc
     if not base.is_dir():
         raise ValueError("review_root_must_be_directory")
     findings: list[Finding] = []
