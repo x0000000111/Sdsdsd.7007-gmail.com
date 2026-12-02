@@ -77,8 +77,9 @@ class ApiSecurityTests(unittest.TestCase):
             "SELECT actor, action, outcome FROM audit_events ORDER BY seq"
         ).fetchall()
         self.assertEqual(rows, [
-            ("user-1", "list_tasks", "authorized"),
+            ("user-1", "list_tasks", "succeeded"),
             ("user-1", "create_task", "authorized"),
+            ("user-1", "create_task", "succeeded"),
         ])
         self.assertTrue(audit.verify())
         audit.close()
