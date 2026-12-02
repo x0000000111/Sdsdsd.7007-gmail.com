@@ -1,1 +1,34 @@
-# Sdsdsd.7007-gmail.com
+# SAADA Internal Engine
+
+SAADA is a read-only-by-default orchestration foundation. Version 0.2.0 adds an authenticated WSGI task API, fail-closed role checks, scoped single-use approvals, a verifiable local audit chain, an optional Firebase Identity Platform verifier, and a connector contract that rejects writes.
+
+## Development
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+```
+
+## Identity boundary
+
+The API accepts claims only from an injected trusted identity verifier. The optional Firebase adapter uses the Firebase Admin SDK to verify ID-token signatures and revocation with Application Default Credentials. See [identity-platform setup](docs/identity-platform-setup.md). A production deployment must configure the identity tenant, MFA policy, HTTPS, ADC runtime identity, and tenant-specific authorization. Never pass decoded-but-unverified JWT claims to the API.
+
+## Roles
+
+- `reader`: read and inspect tasks.
+- `operator`: reader permissions plus task creation.
+- `security_reviewer`: read and security review.
+
+Unknown roles and actions are denied. Sensitive operations such as deploy, IAM, billing, deletion and external writes are not implemented by this package.
+
+## Approvals and audit
+
+Approval records are scoped to subject, action and resource, expire, and can be consumed once. Audit events are stored locally in SQLite and form a SHA-256 chain. This detects modification but is not immutable against an attacker who can rewrite the database; production requires remote append-only storage and independent retention controls.
+
+## Connector safety
+
+All connectors start unconfigured and read-only. No cloud resources, IAM, billing, deployments, third-party services or phone files are changed by this repository change.
+
+## Production blockers
+
+Configure a real identity tenant and MFA policy, deploy under a least-privilege runtime identity, add remote audit retention, secrets management, tenant isolation, backup/restore tests, branch protection, dependency scanning and independent security review before production.
