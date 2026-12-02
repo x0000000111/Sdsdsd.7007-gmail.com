@@ -38,6 +38,11 @@ def call_app(app, method="GET", body=None, token="verified-test-token",
     return captured["status"], json.loads(result.decode()), captured["headers"]
 
 
+class BrokenAuditLog:
+    def append(self, **kwargs):
+        raise OSError("audit storage unavailable")
+
+
 class ApiSecurityTests(unittest.TestCase):
     def setUp(self):
         self.repo = TaskRepository()
@@ -73,6 +78,23 @@ class ApiSecurityTests(unittest.TestCase):
         ])
         self.assertTrue(audit.verify())
         audit.close()
+
+    def test_audit_failure_fails_closed_for_reads_and_writes(self):
+        app = SaadaApplication(
+            self.repo, FakeVerifier(self.claims), self.project, BrokenAuditLog()
+        )
+        status, payload, _ = call_app(app)
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "audit_unavailable")
+
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(
+            app, method="POST",
+            body={"task_id": "must-not-exist", "title": "No write without audit"},
+        )
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "audit_unavailable")
+        self.assertEqual(self.repo.list_for_owner("user-1"), [])
 
     def test_tasks_are_isolated_by_verified_subject(self):
         self.claims["saada_role"] = "operator"
