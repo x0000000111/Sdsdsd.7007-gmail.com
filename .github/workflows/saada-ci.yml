@@ -24,5 +24,7 @@ jobs:
         run: python -m pip_audit -r requirements-identity.txt
       - name: Audit Google Cloud connector dependencies
         run: python -m pip_audit -r requirements-google-cloud.txt
+      - name: Audit supervised runtime dependencies
+        run: python -m pip_audit -r requirements-runtime.txt
       - name: Run tests
         run: python -m pytest -q
