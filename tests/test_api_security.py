@@ -43,6 +43,16 @@ class BrokenAuditLog:
         raise OSError("audit storage unavailable")
 
 
+class FailAfterAuthorizationAudit:
+    def __init__(self):
+        self.events = []
+
+    def append(self, **kwargs):
+        if self.events:
+            raise OSError("audit storage unavailable after operation")
+        self.events.append(kwargs)
+
+
 class ApiSecurityTests(unittest.TestCase):
     def setUp(self):
         self.repo = TaskRepository()
@@ -83,6 +93,19 @@ class ApiSecurityTests(unittest.TestCase):
         ])
         self.assertTrue(audit.verify())
         audit.close()
+
+    def test_audit_failure_after_write_is_not_falsely_recorded_as_failed(self):
+        audit = FailAfterAuthorizationAudit()
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, audit)
+        self.claims["saada_role"] = "operator"
+        status, payload, _ = call_app(
+            app, method="POST",
+            body={"task_id": "audit-after-write", "title": "Created before audit outage"},
+        )
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "audit_unavailable_after_write")
+        self.assertEqual(len(self.repo.list_for_owner("user-1")), 1)
+        self.assertEqual([event["outcome"] for event in audit.events], ["authorized"])
 
     def test_missing_audit_log_fails_closed_for_reads_and_writes(self):
         app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
