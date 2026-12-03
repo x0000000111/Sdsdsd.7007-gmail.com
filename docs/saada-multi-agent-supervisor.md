@@ -63,3 +63,20 @@ Do not add autonomous tool execution, scheduled agents, paid compute, CI runners
 ## Current release decision
 
 **NO-GO** until actual identity, membership, non-owner RLS, cross-tenant isolation, transactional audit, integration, concurrency, and restore evidence is recorded and independently reviewed.
+
+
+## Expanded specialist team
+
+The supervisor now also includes:
+
+- **Membership Lifecycle Auditor:** requires evidence for self-promotion denial, rejection of client-supplied roles, revocation freshness, membership-change audit, and separation of membership administration from the runtime API.
+- **Privacy Auditor:** requires telemetry redaction, bounded/non-sensitive metric labels, retention review, and secret-scan evidence.
+- **Recovery Auditor:** requires an isolated PostgreSQL restore drill, integrity checks, measured RPO/RTO, and rollback rehearsal. A written plan is not treated as a passed drill.
+- **Dependency Auditor:** requires dependency pinning, vulnerability review, build provenance, and license review. It does not perform network scans.
+- **Improvement Planner:** converts all findings into a priority-sorted backlog. Every item is explicitly marked `not_executed_requires_review`.
+
+The action guard also rejects malformed action collections and non-string action classes rather than raising an unhandled type error.
+
+## Evidence discipline
+
+A Boolean evidence flag is only an input assertion, not independently verified proof. In production integration, the caller must populate evidence from trusted test artifacts and signed/traceable reports. Never populate a security gate with `true` merely because a design document exists. The system intentionally does not accept document presence as proof that a runtime drill passed.
