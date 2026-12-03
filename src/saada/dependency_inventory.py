@@ -1,6 +1,6 @@
 """Offline audit for caller-supplied requirements-style dependency text.
 
-Only exact PEP 508-style name==version pins are accepted by this narrow parser.
+Only exact name==version pins are accepted by this narrow parser.
 This is an inventory/pinning check, not a vulnerability or license scanner.
 """
 from __future__ import annotations
@@ -9,9 +9,9 @@ import re
 from typing import Any
 
 _REQUIREMENT = re.compile(
-    r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\\[[A-Za-z0-9_,.-]+\\])?=="
+    r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[A-Za-z0-9_,.-]+\])?=="
     r"([A-Za-z0-9][A-Za-z0-9.!+_-]*)"
-    r"(?:\\s*;\\s*.+)?$"
+    r"(?:\s*;\s*.+)?$"
 )
 _NAME_NORMALIZE = re.compile(r"[-_.]+")
 
