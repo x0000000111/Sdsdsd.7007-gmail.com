@@ -76,6 +76,45 @@ class MultiAgentSupervisorTests(unittest.TestCase):
         guard = next(item for item in result["reports"] if item["agent"] == "cost_permission_guard")
         self.assertEqual(guard["findings"][0]["code"], "UNKNOWN_ACTION_CLASS")
 
+    def test_missing_evidence_provenance_blocks_release(self):
+        result = self.supervisor.review({})
+        provenance = next(
+            item for item in result["reports"]
+            if item["agent"] == "evidence_provenance_auditor"
+        )
+        self.assertEqual(len(provenance["findings"]), 22)
+        self.assertEqual(result["release_gate"]["decision"], "NO_GO")
+
+    def test_malformed_evidence_provenance_is_blocked(self):
+        result = self.supervisor.review({"evidence_records": ["not-a-record"]})
+        provenance = next(
+            item for item in result["reports"]
+            if item["agent"] == "evidence_provenance_auditor"
+        )
+        self.assertTrue(any(
+            item["code"] == "MALFORMED_EVIDENCE_RECORD"
+            for item in provenance["findings"]
+        ))
+
+    def test_invalid_digest_does_not_count_as_provenance(self):
+        result = self.supervisor.review({
+            "evidence_records": [{
+                "control": "identity_verification_tested",
+                "status": "passed",
+                "artifact_sha256": "not-a-digest",
+                "source": "test-run",
+                "verifier": "reviewer",
+            }]
+        })
+        provenance = next(
+            item for item in result["reports"]
+            if item["agent"] == "evidence_provenance_auditor"
+        )
+        self.assertTrue(any(
+            item["code"] == "EVIDENCE_PROVENANCE_IDENTITY_VERIFICATION_TESTED"
+            for item in provenance["findings"]
+        ))
+
     def test_specialist_agents_and_backlog_are_present(self):
         result = self.supervisor.review({})
         names = {item["agent"] for item in result["reports"]}
