@@ -57,7 +57,7 @@ class SecurityMatrixAuditTests(unittest.TestCase):
         self.assertEqual(result["findings"], [])
 
     def test_sensitive_action_grant_is_blocked(self):
-        policy = POLICY.replace('"transition_task"})', '"transition_task", "deploy"})', 1)
+        policy = POLICY.replace('\"operator\": frozenset({', '\"operator\": frozenset({\"deploy\", ', 1)
         result = MODULE.audit(self.make_root(policy=policy))
         self.assertEqual(result["decision"], "GAPS_DETECTED")
         self.assertIn("sensitive_role_grant", {item["check"] for item in result["findings"]})
