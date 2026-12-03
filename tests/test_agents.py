@@ -55,6 +55,12 @@ class MultiAgentSupervisorTests(unittest.TestCase):
         result = self.supervisor.review({"proposed_actions": ["deploy"]})
         self.assertEqual(result["reports"][2]["findings"][0]["code"], "MALFORMED_ACTION")
 
+    def test_malformed_file_inventory_is_blocked(self):
+        result = self.supervisor.review({"files_present": [{"path": "fake"}]})
+        scout = next(item for item in result["reports"] if item["agent"] == "repository_scout")
+        self.assertEqual(scout["findings"][0]["code"], "MALFORMED_FILE_INVENTORY")
+        self.assertEqual(result["release_gate"]["decision"], "NO_GO")
+
     def test_non_mapping_evidence_is_rejected(self):
         with self.assertRaises(TypeError):
             self.supervisor.review([])
