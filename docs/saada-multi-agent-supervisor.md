@@ -109,3 +109,18 @@ Required record shape:
 Important limitation: the current implementation validates record structure and digest format only. It does not retrieve the artifact, recompute its digest, verify a signature, or establish that the verifier is independent. These fields are traceability metadata, not cryptographic proof. Exactly one record is allowed per control, the corresponding Boolean assertion must also be true, and duplicate records block even if one claims success. A future trusted evidence collector must fetch immutable artifacts and verify their hashes/signatures before populating the report.
 
 A complete set of caller-supplied flags and provenance-shaped records can only produce `ELIGIBLE_FOR_HUMAN_REVIEW`; deployment remains unauthorized.
+
+
+## Cross-report consistency gate
+
+src/saada/report_consistency.py validates the eight serialized specialist reports before the supervisor returns its final release decision. It rejects malformed collections, unknown identities, duplicate agents, missing specialist reports, duplicate finding codes, malformed severities, and findings that claim another agent's identity. It never removes or downgrades a finding. Any structural error, blocker, or review finding yields NO_GO; even a clean complete report set is only ELIGIBLE_FOR_HUMAN_REVIEW. Deployment remains unauthorized.
+
+Unit tests: python3 -m unittest tests.test_report_consistency.
+
+## Offline dependency inventory
+
+src/saada/dependency_inventory.py accepts caller-supplied requirements-style text and inventories exact name==version pins. It rejects unpinned/ranged requirements, duplicate normalized package names, options/includes/editable installs, VCS references, and direct URLs. It does not read the filesystem, install packages, contact package indexes, run vulnerability scans, or inspect license metadata. It is deliberately a narrow parser and must not be treated as a complete parser for Poetry, uv, Pipenv, or arbitrary PEP 508 files.
+
+Unit tests: python3 -m unittest tests.test_dependency_inventory.
+
+The new modules and tests are authored but have not been executed in this work session. No CI workflow or paid runner was started.
