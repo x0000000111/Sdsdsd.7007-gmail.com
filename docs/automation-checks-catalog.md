@@ -128,3 +128,8 @@ Evidence booleans are caller assertions, not independently verified test artifac
 
 
 CLI entry point: `scripts/saada_agent_review.py`. It accepts one JSON object from stdin and emits a JSON report to stdout. Exit codes: 0 eligible for human review, 1 NO-GO, 2 invalid input. It performs no file, network, subprocess, database, or cloud operations.
+
+
+### Evidence provenance auditor
+
+A ninth specialist checks 22 control-level evidence records for status, source, verifier, and SHA-256 digest format. Missing or malformed records block release. This is metadata validation only: the current agent does not retrieve artifacts, recompute hashes, or verify signatures. It cannot treat these records as cryptographic proof. The full team still never authorizes deployment.
