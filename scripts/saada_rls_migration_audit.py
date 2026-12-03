@@ -39,13 +39,13 @@ def audit(root: Path) -> dict:
         missing = []
         if not enabled: missing.append("RLS_NOT_ENABLED")
         if not forced: missing.append("RLS_NOT_FORCED")
-        if not policy_match: missing.append("EXPECTED_POLICY_MISSING")
+        if not policy_match: missing.append("EXPECTED_POLICY_MISSING")\n        if len(policy_matches) > 1: missing.append("MULTIPLE_POLICIES_REQUIRE_REVIEW")
         for column in columns:
             if column not in using_text: missing.append(f"USING_MISSING_{column.upper()}")
             if column not in check_text: missing.append(f"WITH_CHECK_MISSING_{column.upper()}")
         table_results[table] = {
             "rls_enabled": enabled, "rls_forced": forced,
-            "expected_policy_found": bool(policy_match),
+            "expected_policy_found": bool(policy_match),\n            "policy_count_detected": len(policy_matches),
             "using_columns_detected": [c for c in columns if c in using_text],
             "with_check_columns_detected": [c for c in columns if c in check_text],
             "findings": missing,
