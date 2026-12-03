@@ -132,4 +132,4 @@ CLI entry point: `scripts/saada_agent_review.py`. It accepts one JSON object fro
 
 ### Evidence provenance auditor
 
-A ninth specialist checks 22 control-level evidence records for status, source, verifier, and SHA-256 digest format. Missing or malformed records block release. This is metadata validation only: the current agent does not retrieve artifacts, recompute hashes, or verify signatures. It cannot treat these records as cryptographic proof. The full team still never authorizes deployment.
+An eighth specialist checks 22 control-level evidence records for status, source, verifier, and SHA-256 digest format. Missing or malformed records block release. This is metadata validation only: the current agent does not retrieve artifacts, recompute hashes, or verify signatures. It cannot treat these records as cryptographic proof. The full team still never authorizes deployment.
