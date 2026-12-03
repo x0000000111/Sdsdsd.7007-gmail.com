@@ -122,7 +122,7 @@ The supervisor coordinates a repository scout, security auditor, cost/permission
 
 ### Expanded SAADA multi-agent review
 
-The deterministic supervisor now coordinates seven specialists: repository inventory, security gates, cost/permission classification, membership lifecycle, privacy/telemetry, recovery readiness, and dependency/supply-chain evidence. A planner creates a prioritized human-reviewed backlog. It never executes tasks. Malformed action lists and non-string action classes fail closed.
+The deterministic supervisor now coordinates eight specialists: repository inventory, security gates, cost/permission classification, membership lifecycle, privacy/telemetry, recovery readiness, dependency/supply-chain evidence, and evidence provenance. A planner creates a prioritized human-reviewed backlog. It never executes tasks. Malformed action lists and non-string action classes fail closed.
 
 Evidence booleans are caller assertions, not independently verified test artifacts. Plans and documents must never be represented as passed runtime tests. Added tests are authored but not executed in this session.
 
