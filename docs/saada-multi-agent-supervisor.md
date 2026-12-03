@@ -80,3 +80,12 @@ The action guard also rejects malformed action collections and non-string action
 ## Evidence discipline
 
 A Boolean evidence flag is only an input assertion, not independently verified proof. In production integration, the caller must populate evidence from trusted test artifacts and signed/traceable reports. Never populate a security gate with `true` merely because a design document exists. The system intentionally does not accept document presence as proof that a runtime drill passed.
+
+
+## Command-line review
+
+The optional stdin-only entry point is `scripts/saada_agent_review.py`:
+
+    printf '%s' '{"proposed_actions":[{"class":"local_static"}]}' | python3 scripts/saada_agent_review.py
+
+It reads one JSON object from standard input and prints one JSON report to standard output. Exit code 0 means eligible for human review; exit code 1 means NO-GO; exit code 2 means invalid input. It does not read files or access external services.
