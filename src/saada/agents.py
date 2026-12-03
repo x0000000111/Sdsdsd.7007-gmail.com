@@ -41,7 +41,15 @@ class RepositoryScout:
     )
 
     def run(self, evidence: dict[str, Any]) -> AgentReport:
-        present = set(evidence.get("files_present", ()))
+        supplied = evidence.get("files_present", ())
+        if not isinstance(supplied, (list, tuple)) or any(
+            not isinstance(path, str) for path in supplied
+        ):
+            return AgentReport("repository_scout", (
+                Finding("repository_scout", "MALFORMED_FILE_INVENTORY", "block",
+                        "File inventory must be a list or tuple of string paths."),
+            ))
+        present = set(supplied)
         missing = [path for path in self.REQUIRED if path not in present]
         findings = tuple(
             Finding("repository_scout", "REQUIRED_FILE_MISSING", "review",
