@@ -83,6 +83,11 @@ class CostAndPermissionGuard:
     def run(self, evidence: dict[str, Any]) -> AgentReport:
         requested = evidence.get("proposed_actions", ())
         findings = []
+        if not isinstance(requested, (list, tuple)):
+            return AgentReport("cost_permission_guard", (
+                Finding("cost_permission_guard", "MALFORMED_ACTION_LIST", "block",
+                        "Proposed actions must be a list or tuple; rejected fail-closed."),
+            ))
         for action in requested:
             if not isinstance(action, dict):
                 findings.append(Finding(
@@ -91,6 +96,12 @@ class CostAndPermissionGuard:
                 ))
                 continue
             kind = action.get("class")
+            if not isinstance(kind, str):
+                findings.append(Finding(
+                    "cost_permission_guard", "UNKNOWN_ACTION_CLASS", "block",
+                    "Action class must be a string; rejected fail-closed.",
+                ))
+                continue
             if kind in self.BLOCKED_CLASSES:
                 findings.append(Finding(
                     "cost_permission_guard", "ACTION_REQUIRES_SPECIFIC_APPROVAL", "block",
@@ -102,6 +113,100 @@ class CostAndPermissionGuard:
                     f"Unknown action class rejected fail-closed: {kind!r}",
                 ))
         return AgentReport("cost_permission_guard", tuple(findings))
+
+
+
+class MembershipLifecycleAuditor:
+    """Checks evidence for safe membership lifecycle boundaries."""
+    REQUIRED = {
+        "membership_self_promotion_denied": "Self-promotion denial is not evidenced.",
+        "client_role_input_rejected": "Client-supplied roles are not proven rejected.",
+        "membership_revocation_freshness_tested": "Revocation/session freshness is not tested.",
+        "membership_changes_audited": "Membership change audit trail is not evidenced.",
+        "membership_admin_separated": "Membership administration is not separated from runtime API authority.",
+    }
+
+    def run(self, evidence: dict[str, Any]) -> AgentReport:
+        findings = tuple(
+            Finding("membership_lifecycle_auditor", f"MEMBERSHIP_GATE_{key.upper()}", "block", message)
+            for key, message in self.REQUIRED.items()
+            if evidence.get(key) is not True
+        )
+        return AgentReport("membership_lifecycle_auditor", findings)
+
+
+class PrivacyAuditor:
+    """Checks evidence for minimization and safe telemetry."""
+    REQUIRED = {
+        "telemetry_redaction_tested": "Telemetry redaction is not proven.",
+        "no_sensitive_ids_in_metrics": "Metrics cardinality/privacy constraints are not evidenced.",
+        "retention_policy_reviewed": "Data retention and deletion policy is not reviewed.",
+        "secret_scan_evidence": "Secret scanning evidence is missing.",
+    }
+
+    def run(self, evidence: dict[str, Any]) -> AgentReport:
+        findings = tuple(
+            Finding("privacy_auditor", f"PRIVACY_GATE_{key.upper()}", "block", message)
+            for key, message in self.REQUIRED.items()
+            if evidence.get(key) is not True
+        )
+        return AgentReport("privacy_auditor", findings)
+
+
+class RecoveryAuditor:
+    """Requires measured, isolated recovery evidence rather than plan documents."""
+    REQUIRED = {
+        "isolated_postgres_restore_drill_passed": "Isolated PostgreSQL restore drill is not evidenced.",
+        "restore_integrity_checks_passed": "Post-restore integrity checks are not evidenced.",
+        "rpo_rto_measured": "RPO/RTO have not been measured.",
+        "rollback_rehearsal_passed": "Rollback rehearsal is not evidenced.",
+    }
+
+    def run(self, evidence: dict[str, Any]) -> AgentReport:
+        findings = tuple(
+            Finding("recovery_auditor", f"RECOVERY_GATE_{key.upper()}", "block", message)
+            for key, message in self.REQUIRED.items()
+            if evidence.get(key) is not True
+        )
+        return AgentReport("recovery_auditor", findings)
+
+
+class DependencyAuditor:
+    """Checks supplied software-supply-chain evidence; performs no network scan."""
+    REQUIRED = {
+        "dependencies_pinned": "Dependency pinning is not evidenced.",
+        "dependency_vulnerability_reviewed": "Dependency vulnerability review is missing.",
+        "build_provenance_verified": "Build provenance is not verified.",
+        "licenses_reviewed": "Dependency license review is missing.",
+    }
+
+    def run(self, evidence: dict[str, Any]) -> AgentReport:
+        findings = tuple(
+            Finding("dependency_auditor", f"SUPPLY_CHAIN_GATE_{key.upper()}", "block", message)
+            for key, message in self.REQUIRED.items()
+            if evidence.get(key) is not True
+        )
+        return AgentReport("dependency_auditor", findings)
+
+
+class ImprovementPlanner:
+    """Creates a prioritized human-reviewed backlog and never executes it."""
+    PRIORITY = {"block": 0, "review": 1, "info": 2}
+
+    def plan(self, reports: Iterable[AgentReport]) -> list[dict[str, str]]:
+        items = []
+        for report in reports:
+            for finding in report.findings:
+                items.append({
+                    "priority": finding.severity,
+                    "agent": finding.agent,
+                    "code": finding.code,
+                    "task": finding.message,
+                    "execution": "not_executed_requires_review",
+                })
+        return sorted(items, key=lambda item: (
+            self.PRIORITY.get(item["priority"], 3), item["agent"], item["code"]
+        ))
 
 
 class ReleaseGateAgent:
@@ -130,8 +235,13 @@ class SAADAMultiAgentSupervisor:
             RepositoryScout(),
             SecurityAuditor(),
             CostAndPermissionGuard(),
+            MembershipLifecycleAuditor(),
+            PrivacyAuditor(),
+            RecoveryAuditor(),
+            DependencyAuditor(),
         )
         self._release_gate = ReleaseGateAgent()
+        self._planner = ImprovementPlanner()
 
     def review(self, evidence: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(evidence, dict):
@@ -145,5 +255,6 @@ class SAADAMultiAgentSupervisor:
             "external_mutations": False,
             "background_execution": False,
             "reports": [report.as_dict() for report in reports],
+            "improvement_backlog": self._planner.plan(reports),
             "release_gate": decision,
         }
