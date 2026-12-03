@@ -54,7 +54,7 @@ class RlsMigrationAuditTests(unittest.TestCase):
 
     def test_all_expected_rls_declarations_are_detected(self):
         result = MODULE.audit(self.make_root())
-        self.assertEqual(result["decision"], "STATIC_DECLARATIONS_PRESENT")
+        self.assertEqual(result["decision"], "REVIEW_REQUIRED")
         self.assertEqual(result["findings"], [])
         self.assertTrue(all(row["rls_forced"] for row in result["tables"].values()))
 
