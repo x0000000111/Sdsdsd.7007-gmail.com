@@ -109,3 +109,12 @@ Uses synthetic SQL fixtures to check missing FORCE RLS, missing subject scope, a
 `python3 -m unittest tests.test_readonly_audit_runner tests.test_identity_boundary_audit tests.test_contract_audit tests.test_security_matrix_audit tests.test_rls_migration_audit`
 
 Includes the synthetic-fixture tests for the PostgreSQL RLS migration audit.
+
+
+### Deterministic multi-agent supervisor
+
+Implementation: `src/saada/agents.py`.
+
+Unit tests: `python3 -m unittest tests.test_agents`.
+
+The supervisor coordinates a repository scout, security auditor, cost/permission guard, and release gate. It evaluates only caller-supplied evidence; it does not access the network, run commands, connect to databases, or mutate external systems. A clean result is only eligible for human review and never authorizes deployment. Tests have been added but not executed in this session.
