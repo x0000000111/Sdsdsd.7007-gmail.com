@@ -48,15 +48,11 @@ These are authored unit tests. They have not been executed in this work session.
 
 ## Next agent capabilities
 
-Potential later specialists, each requiring separately reviewed evidence contracts:
-1. API/OpenAPI contract reconciler.
-2. Identity-token freshness and revocation reviewer.
-3. Tenant membership lifecycle reviewer.
-4. PostgreSQL migration and RLS reviewer.
-5. Idempotency/concurrency test planner.
-6. Backup/restore evidence reviewer.
-7. Privacy and telemetry minimization reviewer.
-8. Dependency and supply-chain reviewer.
+Potential future improvements, each requiring a separately reviewed evidence contract:
+1. A trusted local artifact collector that recomputes artifact hashes and validates signed attestations.
+2. A static API/OpenAPI reconciler that reads repository files only after an explicit local invocation.
+3. A dependency inventory parser for locally supplied lockfiles, without network fetching.
+4. A deterministic cross-report consistency checker that validates report schemas and prevents a specialist from waiving another specialist's blocker.
 
 Do not add autonomous tool execution, scheduled agents, paid compute, CI runners, or external write capabilities under the current zero-fee/read-only policy.
 
@@ -67,13 +63,18 @@ Do not add autonomous tool execution, scheduled agents, paid compute, CI runners
 
 ## Expanded specialist team
 
-The supervisor now also includes:
+The eight deterministic specialists are:
 
-- **Membership Lifecycle Auditor:** requires evidence for self-promotion denial, rejection of client-supplied roles, revocation freshness, membership-change audit, and separation of membership administration from the runtime API.
-- **Privacy Auditor:** requires telemetry redaction, bounded/non-sensitive metric labels, retention review, and secret-scan evidence.
-- **Recovery Auditor:** requires an isolated PostgreSQL restore drill, integrity checks, measured RPO/RTO, and rollback rehearsal. A written plan is not treated as a passed drill.
-- **Dependency Auditor:** requires dependency pinning, vulnerability review, build provenance, and license review. It does not perform network scans.
-- **Improvement Planner:** converts all findings into a priority-sorted backlog. Every item is explicitly marked `not_executed_requires_review`.
+- **Repository Scout:** checks a caller-supplied required-file inventory.
+- **Security Auditor:** checks identity, membership, non-owner RLS, cross-tenant isolation, and audit atomicity evidence.
+- **Cost & Permission Guard:** blocks unknown, billable, or externally mutating action classes.
+- **Membership Lifecycle Auditor:** checks self-promotion denial, client-role rejection, revocation freshness, membership-change audit, and admin/runtime separation.
+- **Privacy Auditor:** checks telemetry redaction, metric-label privacy, retention review, and secret-scan evidence.
+- **Recovery Auditor:** requires isolated restore, integrity checks, measured RPO/RTO, and rollback rehearsal.
+- **Dependency Auditor:** requires pinning, vulnerability review, build provenance, and license review; it performs no network scans.
+- **Evidence Provenance Auditor:** checks traceability metadata for all 22 control records and rejects missing, malformed, unasserted, or duplicate records.
+
+The **Improvement Planner** converts findings into a priority-sorted backlog. Every item is marked `not_executed_requires_review`.
 
 The action guard also rejects malformed action collections and non-string action classes rather than raising an unhandled type error.
 
@@ -105,6 +106,6 @@ Required record shape:
       "verifier": "independent reviewer"
     }
 
-Important limitation: the current implementation validates record structure and digest format only. It does not retrieve the artifact, recompute its digest, verify a signature, or establish that the verifier is independent. These fields are traceability metadata, not cryptographic proof. A future trusted evidence collector must fetch immutable artifacts and verify their hashes/signatures before populating the report.
+Important limitation: the current implementation validates record structure and digest format only. It does not retrieve the artifact, recompute its digest, verify a signature, or establish that the verifier is independent. These fields are traceability metadata, not cryptographic proof. Exactly one record is allowed per control, the corresponding Boolean assertion must also be true, and duplicate records block even if one claims success. A future trusted evidence collector must fetch immutable artifacts and verify their hashes/signatures before populating the report.
 
 A complete set of caller-supplied flags and provenance-shaped records can only produce `ELIGIBLE_FOR_HUMAN_REVIEW`; deployment remains unauthorized.
