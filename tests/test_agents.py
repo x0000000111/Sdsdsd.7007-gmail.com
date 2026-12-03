@@ -188,6 +188,8 @@ class MultiAgentSupervisorTests(unittest.TestCase):
             "dependency_auditor",
         }.issubset(names))
         self.assertTrue(result["improvement_backlog"])
+        self.assertTrue(result["report_consistency"]["valid"])
+        self.assertEqual(result["report_consistency"]["decision"], "NO_GO")
         self.assertTrue(all(
             item["execution"] == "not_executed_requires_review"
             for item in result["improvement_backlog"]
