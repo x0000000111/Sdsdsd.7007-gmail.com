@@ -13,6 +13,7 @@ AUDITS = (
     "scripts/saada_contract_audit.py",
     "scripts/saada_security_matrix_audit.py",
     "scripts/saada_identity_boundary_audit.py",
+    "scripts/saada_rls_migration_audit.py",
 )
 
 def main() -> int:
