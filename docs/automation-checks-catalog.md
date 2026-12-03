@@ -94,3 +94,13 @@ Source review already indicates that the legacy WSGI API does not yet implement 
 - No source files are modified by either script.
 - These scripts do not execute tests and cannot certify RLS, identity verification, concurrency, backups, or restore.
 - A detected gap is a review signal, not an automatically authorized code change.
+
+### PostgreSQL RLS migration audit
+`python3 scripts/saada_rls_migration_audit.py --root .`
+
+Performs read-only static text checks for the four expected RLS-protected tables, ENABLE/FORCE declarations, named policies, and tenant/subject predicates in USING and WITH CHECK. Missing role/grant provisioning is reported for review. This is not a SQL parser and does not prove effective database privileges or runtime isolation.
+
+### PostgreSQL RLS migration audit unit tests
+`python3 -m unittest tests.test_rls_migration_audit`
+
+Uses synthetic SQL fixtures to check missing FORCE RLS, missing subject scope, absent migration inputs, and the role/grant review gate. It does not connect to PostgreSQL.
