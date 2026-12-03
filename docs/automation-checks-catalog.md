@@ -125,3 +125,6 @@ The supervisor coordinates a repository scout, security auditor, cost/permission
 The deterministic supervisor now coordinates seven specialists: repository inventory, security gates, cost/permission classification, membership lifecycle, privacy/telemetry, recovery readiness, and dependency/supply-chain evidence. A planner creates a prioritized human-reviewed backlog. It never executes tasks. Malformed action lists and non-string action classes fail closed.
 
 Evidence booleans are caller assertions, not independently verified test artifacts. Plans and documents must never be represented as passed runtime tests. Added tests are authored but not executed in this session.
+
+
+CLI entry point: `scripts/saada_agent_review.py`. It accepts one JSON object from stdin and emits a JSON report to stdout. Exit codes: 0 eligible for human review, 1 NO-GO, 2 invalid input. It performs no file, network, subprocess, database, or cloud operations.
