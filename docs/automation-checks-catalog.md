@@ -32,6 +32,11 @@ Checks statically whether the API is wired to the active-membership resolver, va
 
 Runs all four read-only audits sequentially and emits one JSON report. It uses only the Python standard library, launches no shell, has a 30-second per-audit timeout, and does not install packages or contact external services.
 
+### Audit-runner unit tests
+`python3 -m unittest tests.test_readonly_audit_runner`
+
+These isolated tests mock subprocess execution and use temporary directories. They cover missing scripts, successful aggregation, nonzero exits, and timeouts. They do not execute the four underlying audits and do not establish runtime or production readiness.
+
 ## Full local read-only check sequence
 
 ```sh
