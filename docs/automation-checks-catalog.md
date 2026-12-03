@@ -37,6 +37,16 @@ Runs all four read-only audits sequentially and emits one JSON report. It uses o
 
 These isolated tests mock subprocess execution and use temporary directories. They cover missing scripts, successful aggregation, nonzero exits, and timeouts. They do not execute the four underlying audits and do not establish runtime or production readiness.
 
+### Identity-boundary audit unit tests
+`python3 -m unittest tests.test_identity_boundary_audit`
+
+Covers legacy token-role detection, missing source inputs, positive static markers, and the distinction between static source markers and runtime proof. Uses temporary source fixtures and does not contact an identity provider or database.
+
+### Combined isolated audit-tool tests
+`python3 -m unittest tests.test_readonly_audit_runner tests.test_identity_boundary_audit`
+
+Runs the isolated test suites for the audit runner and identity-boundary checker. This is separate from the static audit runner command above.
+
 ## Full local read-only check sequence
 
 ```sh
