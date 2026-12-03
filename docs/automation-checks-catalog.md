@@ -21,6 +21,17 @@ Compares OpenAPI path declarations with literal route checks in the WSGI API and
 
 Uses Python AST parsing and read-only text inspection to compare the role inventory, sensitive-action deny list, membership role names, and task transition graph. It detects static drift and mutable terminal states; it does not execute authorization code or prove database isolation.
 
+
+### Identity boundary audit
+`python3 scripts/saada_identity_boundary_audit.py --root .`
+
+Checks statically whether the API is wired to the active-membership resolver, validates issuer/audience/subject checks, and flags legacy authorization from a token-embedded role claim. It does not validate cryptographic token verification or query a membership store.
+
+### Consolidated local audit runner
+`python3 scripts/run_saada_readonly_audits.py --root .`
+
+Runs all four read-only audits sequentially and emits one JSON report. It uses only the Python standard library, launches no shell, has a 30-second per-audit timeout, and does not install packages or contact external services.
+
 ## Full local read-only check sequence
 
 ```sh
