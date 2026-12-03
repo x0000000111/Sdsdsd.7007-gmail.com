@@ -93,7 +93,7 @@ It reads one JSON object from standard input and prints one JSON report to stand
 
 ## Evidence provenance gate
 
-A ninth specialist, **Evidence Provenance Auditor**, requires traceability records for 22 security, membership, privacy, recovery, and supply-chain controls. Each record must identify the control, report a passing status, include a 64-character SHA-256 artifact digest, name its source, and identify a verifier. Missing, malformed, or incomplete records block release.
+An eighth specialist, **Evidence Provenance Auditor**, requires traceability records for 22 security, membership, privacy, recovery, and supply-chain controls. Each record must identify the control, report a passing status, include a 64-character SHA-256 artifact digest, name its source, and identify a verifier. Missing, malformed, or incomplete records block release.
 
 Required record shape:
 
