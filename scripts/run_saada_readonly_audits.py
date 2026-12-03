@@ -31,24 +31,39 @@ def main() -> int:
                 "stderr": "audit_script_missing",
             })
             continue
-        completed = subprocess.run(
-            [sys.executable, str(script), "--root", str(root)],
-            cwd=str(root),
-            text=True,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
         try:
-            payload = json.loads(completed.stdout)
-        except json.JSONDecodeError:
-            payload = None
-        results.append({
-            "script": relative_script,
-            "exit_code": completed.returncode,
-            "result": payload,
-            "stderr": completed.stderr[-2000:],
-        })
+            completed = subprocess.run(
+                [sys.executable, str(script), "--root", str(root)],
+                cwd=str(root),
+                text=True,
+                capture_output=True,
+                check=False,
+                timeout=30,
+            )
+            try:
+                payload = json.loads(completed.stdout)
+            except json.JSONDecodeError:
+                payload = None
+            results.append({
+                "script": relative_script,
+                "exit_code": completed.returncode,
+                "result": payload,
+                "stderr": completed.stderr[-2000:],
+            })
+        except subprocess.TimeoutExpired:
+            results.append({
+                "script": relative_script,
+                "exit_code": 124,
+                "result": None,
+                "stderr": "audit_timeout_after_30_seconds",
+            })
+        except OSError as exc:
+            results.append({
+                "script": relative_script,
+                "exit_code": 126,
+                "result": None,
+                "stderr": str(exc)[:2000],
+            })
 
     report = {
         "tool": "saada-read-only-audit-suite",
