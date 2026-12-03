@@ -26,8 +26,8 @@ class ContractAuditTests(unittest.TestCase):
 
     def test_openapi_paths_without_literal_routes_are_reported(self):
         root = self.make_root(
-            "paths:\\n  /health/live:\\n  /v1/tasks:\\n",
-            'if path == "/health":\\n    pass\\nif path != "/v1/tasks":\\n    pass\\n',
+            "paths:\n  /health/live:\n  /v1/tasks:\n",
+            'if path == "/health":\n    pass\nif path != "/v1/tasks":\n    pass\n',
         )
         result = MODULE.audit(root)
         self.assertEqual(result["decision"], "GAPS_DETECTED")
@@ -35,8 +35,8 @@ class ContractAuditTests(unittest.TestCase):
 
     def test_legacy_api_envelope_and_missing_semantics_are_reported(self):
         root = self.make_root(
-            "paths:\\n  /v1/tasks:\\n",
-            'if path != "/v1/tasks":\\n    pass\\nreturn {"tasks": tasks}\\n',
+            "paths:\n  /v1/tasks:\n",
+            'if path != "/v1/tasks":\n    pass\nreturn {"tasks": tasks}\n',
         )
         result = MODULE.audit(root)
         self.assertTrue(result["semantic_checks"]["legacy_tasks_response_envelope_present"])
