@@ -118,3 +118,10 @@ Implementation: `src/saada/agents.py`.
 Unit tests: `python3 -m unittest tests.test_agents`.
 
 The supervisor coordinates a repository scout, security auditor, cost/permission guard, and release gate. It evaluates only caller-supplied evidence; it does not access the network, run commands, connect to databases, or mutate external systems. A clean result is only eligible for human review and never authorizes deployment. Tests have been added but not executed in this session.
+
+
+### Expanded SAADA multi-agent review
+
+The deterministic supervisor now coordinates seven specialists: repository inventory, security gates, cost/permission classification, membership lifecycle, privacy/telemetry, recovery readiness, and dependency/supply-chain evidence. A planner creates a prioritized human-reviewed backlog. It never executes tasks. Malformed action lists and non-string action classes fail closed.
+
+Evidence booleans are caller assertions, not independently verified test artifacts. Plans and documents must never be represented as passed runtime tests. Added tests are authored but not executed in this session.
