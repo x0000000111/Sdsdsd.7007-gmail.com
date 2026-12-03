@@ -98,7 +98,7 @@ Source review already indicates that the legacy WSGI API does not yet implement 
 ### PostgreSQL RLS migration audit
 `python3 scripts/saada_rls_migration_audit.py --root .`
 
-Performs read-only static text checks for the four expected RLS-protected tables, ENABLE/FORCE declarations, named policies, and tenant/subject predicates in USING and WITH CHECK. Missing role/grant provisioning is reported for review. This is not a SQL parser and does not prove effective database privileges or runtime isolation.
+Performs read-only static text checks for the four expected RLS-protected tables, ENABLE/FORCE declarations, named policies, and tenant/subject predicates in USING and WITH CHECK, and flags multiple policy declarations for manual review. Missing role/grant provisioning is reported for review. This is not a SQL parser and does not prove effective database privileges or runtime isolation.
 
 ### PostgreSQL RLS migration audit unit tests
 `python3 -m unittest tests.test_rls_migration_audit`
