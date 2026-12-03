@@ -131,6 +131,53 @@ class MultiAgentSupervisorTests(unittest.TestCase):
             for item in provenance["findings"]
         ))
 
+    def test_duplicate_conflicting_evidence_records_block(self):
+        result = self.supervisor.review({
+            "identity_verification_tested": True,
+            "evidence_records": [
+                {
+                    "control": "identity_verification_tested",
+                    "status": "passed",
+                    "artifact_sha256": "a" * 64,
+                    "source": "test-run-a",
+                    "verifier": "reviewer-a",
+                },
+                {
+                    "control": "identity_verification_tested",
+                    "status": "failed",
+                    "artifact_sha256": "b" * 64,
+                    "source": "test-run-b",
+                    "verifier": "reviewer-b",
+                },
+            ],
+        })
+        provenance = next(
+            item for item in result["reports"]
+            if item["agent"] == "evidence_provenance_auditor"
+        )
+        codes = {item["code"] for item in provenance["findings"]}
+        self.assertIn("DUPLICATE_EVIDENCE_IDENTITY_VERIFICATION_TESTED", codes)
+        self.assertEqual(result["release_gate"]["decision"], "NO_GO")
+
+    def test_provenance_record_without_positive_control_flag_blocks(self):
+        result = self.supervisor.review({
+            "evidence_records": [{
+                "control": "identity_verification_tested",
+                "status": "passed",
+                "artifact_sha256": "a" * 64,
+                "source": "test-run",
+                "verifier": "reviewer",
+            }]
+        })
+        provenance = next(
+            item for item in result["reports"]
+            if item["agent"] == "evidence_provenance_auditor"
+        )
+        self.assertTrue(any(
+            item["code"] == "EVIDENCE_PROVENANCE_IDENTITY_VERIFICATION_TESTED"
+            for item in provenance["findings"]
+        ))
+
     def test_specialist_agents_and_backlog_are_present(self):
         result = self.supervisor.review({})
         names = {item["agent"] for item in result["reports"]}
