@@ -15,6 +15,20 @@ Checks required repository files and selected migration security markers. It use
 
 Compares OpenAPI path declarations with literal route checks in the WSGI API and tests for selected contract features (health/readiness, transitions, response envelope, idempotency header, and membership resolver integration). It is intentionally a narrow static audit, not a full OpenAPI validator.
 
+
+### Security matrix consistency audit
+`python3 scripts/saada_security_matrix_audit.py --root .`
+
+Uses Python AST parsing and read-only text inspection to compare the role inventory, sensitive-action deny list, membership role names, and task transition graph. It detects static drift and mutable terminal states; it does not execute authorization code or prove database isolation.
+
+## Full local read-only check sequence
+
+```sh
+python3 scripts/saada_preflight.py --root .
+python3 scripts/saada_contract_audit.py --root .
+python3 scripts/saada_security_matrix_audit.py --root .
+```
+
 ## Suggested manual invocation
 
 ```sh
