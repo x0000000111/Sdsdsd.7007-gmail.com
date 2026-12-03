@@ -138,3 +138,16 @@ An eighth specialist checks 22 control-level evidence records for status, source
 ### Evidence consistency hardening
 
 The evidence provenance auditor now requires exactly one record per control and a corresponding positive Boolean assertion. Duplicate records block the gate even if one record says `passed` and another says `failed`. A provenance-shaped record alone cannot turn a control green. The auditor still validates metadata only; it does not fetch artifacts, recompute hashes, or verify signatures.
+
+
+### Cross-report consistency validator
+
+Implementation: src/saada/report_consistency.py; unit tests: python3 -m unittest tests.test_report_consistency.
+
+The supervisor validates the complete eight-specialist report set. Missing or duplicate agent reports, duplicate finding codes, unknown identities, malformed fields, or a finding attributed to another specialist block release. Findings cannot be waived or downgraded by another report. A clean result remains eligible only for human review.
+
+### Offline dependency inventory parser
+
+Implementation: src/saada/dependency_inventory.py; unit tests: python3 -m unittest tests.test_dependency_inventory.
+
+Accepts only caller-supplied requirements-style text and checks exact name/version pins and normalized duplicates. Rejects ranges, unpinned entries, includes/options, editable installs, VCS and direct URL requirements. It performs no filesystem reads, package installation, network access, vulnerability scan, or license scan. It is not a complete parser for Poetry/uv/Pipenv lockfiles. Tests are authored but not executed.
