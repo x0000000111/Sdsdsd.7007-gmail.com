@@ -253,28 +253,35 @@ class EvidenceProvenanceAuditor:
 
         for control in self.REQUIRED_CONTROLS:
             matches = by_control.get(control, [])
-            valid = False
-            for record in matches:
+            valid = len(matches) == 1 and evidence.get(control) is True
+            if len(matches) > 1:
+                findings.append(Finding(
+                    "evidence_provenance_auditor",
+                    f"DUPLICATE_EVIDENCE_{control.upper()}",
+                    "block",
+                    f"Multiple evidence records exist for control: {control}",
+                ))
+                valid = False
+            if len(matches) == 1:
+                record = matches[0]
                 digest = record.get("artifact_sha256")
                 source = record.get("source")
                 verifier = record.get("verifier")
                 status = record.get("status")
-                if (
+                valid = valid and (
                     status == "passed"
                     and isinstance(digest, str)
                     and len(digest) == 64
                     and all(ch in "0123456789abcdefABCDEF" for ch in digest)
-                    and isinstance(source, str) and source.strip()
-                    and isinstance(verifier, str) and verifier.strip()
-                ):
-                    valid = True
-                    break
+                    and isinstance(source, str) and bool(source.strip())
+                    and isinstance(verifier, str) and bool(verifier.strip())
+                )
             if not valid:
                 findings.append(Finding(
                     "evidence_provenance_auditor",
                     f"EVIDENCE_PROVENANCE_{control.upper()}",
                     "block",
-                    f"No traceable passing evidence record for control: {control}",
+                    f"Evidence is missing, contradictory, unasserted, or malformed for control: {control}",
                 ))
         return AgentReport("evidence_provenance_auditor", tuple(findings))
 
