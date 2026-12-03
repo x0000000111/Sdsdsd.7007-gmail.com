@@ -61,6 +61,15 @@ class ReportConsistencyTests(unittest.TestCase):
         self.assertIn("MALFORMED_FINDING_FIELDS", {item["code"] for item in result["errors"]})
         self.assertEqual(result["decision"], "NO_GO")
 
+    def test_unhashable_severity_is_rejected_without_exception(self):
+        reports = with_replacement("security_auditor", report("security_auditor", [
+            {"agent": "security_auditor", "code": "BAD", "severity": ["block"],
+             "message": "malformed severity"}
+        ]))
+        result = validate_reports(reports)
+        self.assertIn("MALFORMED_FINDING_FIELDS", {item["code"] for item in result["errors"]})
+        self.assertEqual(result["decision"], "NO_GO")
+
     def test_unknown_agent_is_rejected(self):
         result = validate_reports([*clean_reports()[:-1], report("release_gate_agent")])
         self.assertIn("UNKNOWN_AGENT", {item["code"] for item in result["errors"]})
