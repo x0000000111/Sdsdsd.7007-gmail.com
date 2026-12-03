@@ -28,9 +28,10 @@ def audit(root: Path) -> dict:
     for table, (policy, columns) in EXPECTED.items():
         enabled = bool(re.search(rf"alter\s+table\s+(?:if\s+exists\s+)?{table}\s+enable\s+row\s+level\s+security\s*;", normalized))
         forced = bool(re.search(rf"alter\s+table\s+(?:if\s+exists\s+)?{table}\s+force\s+row\s+level\s+security\s*;", normalized))
-        policy_match = re.search(
-            rf"create\s+policy\s+{re.escape(policy)}\s+on\s+{table}\b(?P<body>.*?);",
-            normalized, re.S)
+        policy_matches = list(re.finditer(
+            rf"create\s+policy\s+\w+\s+on\s+{table}\b(?P<body>.*?);", normalized, re.S))
+        policy_match = next((match for match in policy_matches
+                             if re.match(rf"create\s+policy\s+{re.escape(policy)}\s+on\s+{table}\b", match.group(0))), None)
         body = policy_match.group("body") if policy_match else ""
         using = re.search(r"\busing\s*\((.*)\)\s*with\s+check\b", body, re.S)
         check = re.search(r"\bwith\s+check\s*\((.*)\)\s*$", body, re.S)
@@ -39,15 +40,18 @@ def audit(root: Path) -> dict:
         missing = []
         if not enabled: missing.append("RLS_NOT_ENABLED")
         if not forced: missing.append("RLS_NOT_FORCED")
-        if not policy_match: missing.append("EXPECTED_POLICY_MISSING")\n        if len(policy_matches) > 1: missing.append("MULTIPLE_POLICIES_REQUIRE_REVIEW")
+        if not policy_match: missing.append("EXPECTED_POLICY_MISSING")
+        if len(policy_matches) > 1: missing.append("MULTIPLE_POLICIES_REQUIRE_REVIEW")
         for column in columns:
             if column not in using_text: missing.append(f"USING_MISSING_{column.upper()}")
             if column not in check_text: missing.append(f"WITH_CHECK_MISSING_{column.upper()}")
         table_results[table] = {
-            "rls_enabled": enabled, "rls_forced": forced,
-            "expected_policy_found": bool(policy_match),\n            "policy_count_detected": len(policy_matches),
-            "using_columns_detected": [c for c in columns if c in using_text],
-            "with_check_columns_detected": [c for c in columns if c in check_text],
+            "rls_enabled": enabled,
+            "rls_forced": forced,
+            "expected_policy_found": bool(policy_match),
+            "policy_count_detected": len(policy_matches),
+            "using_columns_detected": [column for column in columns if column in using_text],
+            "with_check_columns_detected": [column for column in columns if column in check_text],
             "findings": missing,
         }
         for item in missing:
@@ -71,13 +75,18 @@ def audit(root: Path) -> dict:
         "tool": "saada-rls-migration-audit",
         "mode": "read_only_static_sql_text_inspection",
         "migration": str(path.relative_to(root)),
-        "external_connections": False, "database_queries": False, "file_mutations": False,
-        "tables": table_results, "role_ddl_detected": role_ddl,
-        "grant_ddl_detected": grant_ddl, "findings": findings,
+        "external_connections": False,
+        "database_queries": False,
+        "file_mutations": False,
+        "tables": table_results,
+        "role_ddl_detected": role_ddl,
+        "grant_ddl_detected": grant_ddl,
+        "findings": findings,
         "decision": "GAPS_DETECTED" if blocking else ("REVIEW_REQUIRED" if findings else "STATIC_DECLARATIONS_PRESENT"),
         "limitations": [
             "This is a narrow text-pattern audit, not a PostgreSQL SQL parser.",
             "It does not prove policy semantics, effective grants, table ownership, or runtime RLS behavior.",
+            "Additional permissive policies require PostgreSQL catalog inspection; this text check only flags detected declarations.",
             "Provider/version compatibility and membership bootstrap require separate evidence and review.",
         ],
     }
