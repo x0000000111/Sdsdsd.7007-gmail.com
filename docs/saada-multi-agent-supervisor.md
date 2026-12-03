@@ -89,3 +89,22 @@ The optional stdin-only entry point is `scripts/saada_agent_review.py`:
     printf '%s' '{"proposed_actions":[{"class":"local_static"}]}' | python3 scripts/saada_agent_review.py
 
 It reads one JSON object from standard input and prints one JSON report to standard output. Exit code 0 means eligible for human review; exit code 1 means NO-GO; exit code 2 means invalid input. It does not read files or access external services.
+
+
+## Evidence provenance gate
+
+A ninth specialist, **Evidence Provenance Auditor**, requires traceability records for 22 security, membership, privacy, recovery, and supply-chain controls. Each record must identify the control, report a passing status, include a 64-character SHA-256 artifact digest, name its source, and identify a verifier. Missing, malformed, or incomplete records block release.
+
+Required record shape:
+
+    {
+      "control": "identity_verification_tested",
+      "status": "passed",
+      "artifact_sha256": "<64 hexadecimal characters>",
+      "source": "immutable test report or review artifact",
+      "verifier": "independent reviewer"
+    }
+
+Important limitation: the current implementation validates record structure and digest format only. It does not retrieve the artifact, recompute its digest, verify a signature, or establish that the verifier is independent. These fields are traceability metadata, not cryptographic proof. A future trusted evidence collector must fetch immutable artifacts and verify their hashes/signatures before populating the report.
+
+A complete set of caller-supplied flags and provenance-shaped records can only produce `ELIGIBLE_FOR_HUMAN_REVIEW`; deployment remains unauthorized.
