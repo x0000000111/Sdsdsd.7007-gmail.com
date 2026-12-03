@@ -47,6 +47,14 @@ Covers legacy token-role detection, missing source inputs, positive static marke
 
 Runs the isolated test suites for the audit runner and identity-boundary checker. This is separate from the static audit runner command above.
 
+### API contract audit unit tests
+`python3 -m unittest tests.test_contract_audit`
+
+Uses temporary OpenAPI/WSGI fixtures to test missing route detection, legacy response-envelope detection, missing inputs, and the limits of literal route extraction. It does not execute the WSGI API or validate the full OpenAPI schema.
+
+### Combined static-audit test suites
+`python3 -m unittest tests.test_readonly_audit_runner tests.test_identity_boundary_audit tests.test_contract_audit`
+
 ## Full local read-only check sequence
 
 ```sh
