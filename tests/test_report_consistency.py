@@ -23,6 +23,10 @@ def clean_reports():
     return [report(agent) for agent in ALL_AGENTS]
 
 
+def with_replacement(agent_name, replacement):
+    return [replacement if item["agent"] == agent_name else item for item in clean_reports()]
+
+
 class ReportConsistencyTests(unittest.TestCase):
     def test_clean_reports_only_eligible_for_human_review(self):
         result = validate_reports(clean_reports())
@@ -31,12 +35,12 @@ class ReportConsistencyTests(unittest.TestCase):
         self.assertFalse(result["deployment_authorized"])
 
     def test_any_blocker_forces_no_go(self):
-        result = validate_reports([*clean_reports()[:-1], report("security_auditor", [finding("security_auditor")])])
+        result = validate_reports(with_replacement("security_auditor", report("security_auditor", [finding("security_auditor")])))
         self.assertEqual(result["decision"], "NO_GO")
         self.assertEqual(result["blocker_count"], 1)
 
     def test_review_finding_forces_no_go(self):
-        result = validate_reports([*clean_reports()[:-1], report("evidence_provenance_auditor", [finding("evidence_provenance_auditor", severity="review")])])
+        result = validate_reports(with_replacement("evidence_provenance_auditor", report("evidence_provenance_auditor", [finding("evidence_provenance_auditor", severity="review")])))
         self.assertEqual(result["decision"], "NO_GO")
 
     def test_duplicate_agent_reports_block(self):
