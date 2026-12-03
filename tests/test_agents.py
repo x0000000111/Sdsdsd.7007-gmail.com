@@ -14,7 +14,20 @@ class MultiAgentSupervisorTests(unittest.TestCase):
         self.assertFalse(result["release_gate"]["deployment_authorized"])
         self.assertTrue(result["release_gate"]["human_approval_required"])
 
-    def test_all_positive_evidence_is_only_eligible_for_human_review(self):
+    def test_complete_evidence_is_only_eligible_for_human_review(self):
+        controls = [
+            "identity_verification_tested", "membership_resolution_integrated",
+            "rls_runtime_tested_as_non_owner", "cross_tenant_denial_tested",
+            "audit_atomicity_tested", "membership_self_promotion_denied",
+            "client_role_input_rejected", "membership_revocation_freshness_tested",
+            "membership_changes_audited", "membership_admin_separated",
+            "telemetry_redaction_tested", "no_sensitive_ids_in_metrics",
+            "retention_policy_reviewed", "secret_scan_evidence",
+            "isolated_postgres_restore_drill_passed", "restore_integrity_checks_passed",
+            "rpo_rto_measured", "rollback_rehearsal_passed", "dependencies_pinned",
+            "dependency_vulnerability_reviewed", "build_provenance_verified",
+            "licenses_reviewed",
+        ]
         evidence = {
             "files_present": [
                 "contracts/openapi.yaml",
@@ -23,13 +36,16 @@ class MultiAgentSupervisorTests(unittest.TestCase):
                 "src/saada/membership.py",
                 "src/saada/postgres_repository.py",
             ],
-            "identity_verification_tested": True,
-            "membership_resolution_integrated": True,
-            "rls_runtime_tested_as_non_owner": True,
-            "cross_tenant_denial_tested": True,
-            "audit_atomicity_tested": True,
             "proposed_actions": [{"class": "local_static"}],
+            "evidence_records": [{
+                "control": control,
+                "status": "passed",
+                "artifact_sha256": "a" * 64,
+                "source": "test-artifact",
+                "verifier": "independent-review",
+            } for control in controls],
         }
+        evidence.update({control: True for control in controls})
         result = self.supervisor.review(evidence)
         self.assertEqual(result["release_gate"]["decision"], "ELIGIBLE_FOR_HUMAN_REVIEW")
         self.assertFalse(result["release_gate"]["deployment_authorized"])
