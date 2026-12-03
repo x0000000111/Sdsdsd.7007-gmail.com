@@ -133,3 +133,8 @@ CLI entry point: `scripts/saada_agent_review.py`. It accepts one JSON object fro
 ### Evidence provenance auditor
 
 An eighth specialist checks 22 control-level evidence records for status, source, verifier, and SHA-256 digest format. Missing or malformed records block release. This is metadata validation only: the current agent does not retrieve artifacts, recompute hashes, or verify signatures. It cannot treat these records as cryptographic proof. The full team still never authorizes deployment.
+
+
+### Evidence consistency hardening
+
+The evidence provenance auditor now requires exactly one record per control and a corresponding positive Boolean assertion. Duplicate records block the gate even if one record says `passed` and another says `failed`. A provenance-shaped record alone cannot turn a control green. The auditor still validates metadata only; it does not fetch artifacts, recompute hashes, or verify signatures.
