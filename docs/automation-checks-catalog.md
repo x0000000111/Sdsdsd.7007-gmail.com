@@ -30,7 +30,7 @@ Checks statically whether the API is wired to the active-membership resolver, va
 ### Consolidated local audit runner
 `python3 scripts/run_saada_readonly_audits.py --root .`
 
-Runs all four read-only audits sequentially and emits one JSON report. It uses only the Python standard library, launches no shell, has a 30-second per-audit timeout, and does not install packages or contact external services.
+Runs all five read-only audits sequentially and emits one JSON report. It uses only the Python standard library, launches no shell, has a 30-second per-audit timeout, and does not install packages or contact external services.
 
 ### Audit-runner unit tests
 `python3 -m unittest tests.test_readonly_audit_runner`
@@ -104,3 +104,8 @@ Performs read-only static text checks for the four expected RLS-protected tables
 `python3 -m unittest tests.test_rls_migration_audit`
 
 Uses synthetic SQL fixtures to check missing FORCE RLS, missing subject scope, absent migration inputs, and the role/grant review gate. It does not connect to PostgreSQL.
+
+### Full isolated audit-tool test command
+`python3 -m unittest tests.test_readonly_audit_runner tests.test_identity_boundary_audit tests.test_contract_audit tests.test_security_matrix_audit tests.test_rls_migration_audit`
+
+Includes the synthetic-fixture tests for the PostgreSQL RLS migration audit.
