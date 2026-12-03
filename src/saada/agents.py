@@ -345,14 +345,24 @@ class SAADAMultiAgentSupervisor:
         if not isinstance(evidence, dict):
             raise TypeError("evidence_must_be_mapping")
         reports = [agent.run(evidence) for agent in self._agents]
+        serialized_reports = [report.as_dict() for report in reports]
+        from .report_consistency import validate_reports
+        consistency = validate_reports(serialized_reports)
         decision = self._release_gate.run(reports)
+        if consistency["decision"] == "NO_GO":
+            decision = {
+                **decision,
+                "decision": "NO_GO",
+                "blocker_count": decision["blocker_count"] + consistency["blocker_count"],
+            }
         return {
             "system": "saada_multi_agent_supervisor",
             "mode": "deterministic_local_evidence_review",
             "network_access": False,
             "external_mutations": False,
             "background_execution": False,
-            "reports": [report.as_dict() for report in reports],
+            "reports": serialized_reports,
+            "report_consistency": consistency,
             "improvement_backlog": self._planner.plan(reports),
             "release_gate": decision,
         }
