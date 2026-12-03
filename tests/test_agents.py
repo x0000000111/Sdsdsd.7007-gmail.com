@@ -59,6 +59,32 @@ class MultiAgentSupervisorTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             self.supervisor.review([])
 
+    def test_non_list_action_collection_is_blocked(self):
+        result = self.supervisor.review({"proposed_actions": {"class": "read_only"}})
+        guard = next(item for item in result["reports"] if item["agent"] == "cost_permission_guard")
+        self.assertEqual(guard["findings"][0]["code"], "MALFORMED_ACTION_LIST")
+        self.assertEqual(result["release_gate"]["decision"], "NO_GO")
+
+    def test_non_string_action_class_is_blocked(self):
+        result = self.supervisor.review({"proposed_actions": [{"class": ["read_only"]}]})
+        guard = next(item for item in result["reports"] if item["agent"] == "cost_permission_guard")
+        self.assertEqual(guard["findings"][0]["code"], "UNKNOWN_ACTION_CLASS")
+
+    def test_specialist_agents_and_backlog_are_present(self):
+        result = self.supervisor.review({})
+        names = {item["agent"] for item in result["reports"]}
+        self.assertTrue({
+            "membership_lifecycle_auditor",
+            "privacy_auditor",
+            "recovery_auditor",
+            "dependency_auditor",
+        }.issubset(names))
+        self.assertTrue(result["improvement_backlog"])
+        self.assertTrue(all(
+            item["execution"] == "not_executed_requires_review"
+            for item in result["improvement_backlog"]
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()
