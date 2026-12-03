@@ -10,10 +10,15 @@ Coordinate specialist agents that inspect an explicitly supplied evidence snapsh
 
 | Agent | Responsibility | Authority |
 |---|---|---|
-| Repository Scout | Checks supplied inventory for required contract, API, membership, migration, and repository files | Read-only evidence review |
-| Security Auditor | Requires explicit positive evidence for token verification, authoritative membership integration, non-owner RLS tests, cross-tenant denial, and audit atomicity | Can block; cannot waive a gate |
-| Cost & Permission Guard | Rejects external writes, deployment, cloud provisioning, IAM/billing changes, DB writes, migration execution, hosted CI, schedules, and unknown action classes | Fail-closed action classification |
-| Release Gate | Aggregates specialist findings and emits NO_GO or ELIGIBLE_FOR_HUMAN_REVIEW | Never authorizes deployment |
+| Repository Scout | Checks supplied repository file inventory | Read-only evidence review |
+| Security Auditor | Checks identity, membership, non-owner RLS, tenant isolation, and audit atomicity evidence | Can block; cannot waive a gate |
+| Cost & Permission Guard | Rejects external writes, billable actions, and unknown action classes | Fail-closed action classification |
+| Membership Lifecycle Auditor | Checks role boundaries, revocation freshness, audit, and admin separation | Can block; cannot waive a gate |
+| Privacy Auditor | Checks telemetry, metric-label privacy, retention, and secret-scan evidence | Can block; cannot waive a gate |
+| Recovery Auditor | Checks restore, integrity, measured RPO/RTO, and rollback evidence | Can block; cannot waive a gate |
+| Dependency Auditor | Checks supplied dependency pinning and supply-chain evidence | Can block; cannot waive a gate |
+| Evidence Provenance Auditor | Checks one traceability record per required control | Metadata validation only |
+| Release Gate + Report Consistency | Validates complete reports and aggregates findings | Never authorizes deployment |
 
 ## Local interface
 
@@ -51,8 +56,8 @@ These are authored unit tests. They have not been executed in this work session.
 Potential future improvements, each requiring a separately reviewed evidence contract:
 1. A trusted local artifact collector that recomputes artifact hashes and validates signed attestations.
 2. A static API/OpenAPI reconciler that reads repository files only after an explicit local invocation.
-3. A dependency inventory parser for locally supplied lockfiles, without network fetching.
-4. A deterministic cross-report consistency checker that validates report schemas and prevents a specialist from waiving another specialist's blocker.
+3. A trusted local artifact collector that recomputes artifact hashes and validates signed attestations.
+4. A static API/OpenAPI reconciler that reads repository files only after an explicit local invocation.
 
 Do not add autonomous tool execution, scheduled agents, paid compute, CI runners, or external write capabilities under the current zero-fee/read-only policy.
 
