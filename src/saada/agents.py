@@ -197,6 +197,88 @@ class DependencyAuditor:
         return AgentReport("dependency_auditor", findings)
 
 
+
+class EvidenceProvenanceAuditor:
+    """Checks traceability metadata for security claims; does not verify signatures."""
+
+    REQUIRED_CONTROLS = (
+        "identity_verification_tested",
+        "membership_resolution_integrated",
+        "rls_runtime_tested_as_non_owner",
+        "cross_tenant_denial_tested",
+        "audit_atomicity_tested",
+        "membership_self_promotion_denied",
+        "client_role_input_rejected",
+        "membership_revocation_freshness_tested",
+        "membership_changes_audited",
+        "membership_admin_separated",
+        "telemetry_redaction_tested",
+        "no_sensitive_ids_in_metrics",
+        "retention_policy_reviewed",
+        "secret_scan_evidence",
+        "isolated_postgres_restore_drill_passed",
+        "restore_integrity_checks_passed",
+        "rpo_rto_measured",
+        "rollback_rehearsal_passed",
+        "dependencies_pinned",
+        "dependency_vulnerability_reviewed",
+        "build_provenance_verified",
+        "licenses_reviewed",
+    )
+
+    def run(self, evidence: dict[str, Any]) -> AgentReport:
+        records = evidence.get("evidence_records", ())
+        if not isinstance(records, (list, tuple)):
+            return AgentReport("evidence_provenance_auditor", (
+                Finding("evidence_provenance_auditor", "MALFORMED_EVIDENCE_RECORDS",
+                        "block", "Evidence records must be a list or tuple."),
+            ))
+        by_control: dict[str, list[dict[str, Any]]] = {}
+        findings = []
+        for record in records:
+            if not isinstance(record, dict):
+                findings.append(Finding(
+                    "evidence_provenance_auditor", "MALFORMED_EVIDENCE_RECORD",
+                    "block", "Evidence record must be a mapping.",
+                ))
+                continue
+            control = record.get("control")
+            if not isinstance(control, str) or control not in self.REQUIRED_CONTROLS:
+                findings.append(Finding(
+                    "evidence_provenance_auditor", "UNKNOWN_EVIDENCE_CONTROL",
+                    "block", "Evidence record has an unknown or malformed control.",
+                ))
+                continue
+            by_control.setdefault(control, []).append(record)
+
+        for control in self.REQUIRED_CONTROLS:
+            matches = by_control.get(control, [])
+            valid = False
+            for record in matches:
+                digest = record.get("artifact_sha256")
+                source = record.get("source")
+                verifier = record.get("verifier")
+                status = record.get("status")
+                if (
+                    status == "passed"
+                    and isinstance(digest, str)
+                    and len(digest) == 64
+                    and all(ch in "0123456789abcdefABCDEF" for ch in digest)
+                    and isinstance(source, str) and source.strip()
+                    and isinstance(verifier, str) and verifier.strip()
+                ):
+                    valid = True
+                    break
+            if not valid:
+                findings.append(Finding(
+                    "evidence_provenance_auditor",
+                    f"EVIDENCE_PROVENANCE_{control.upper()}",
+                    "block",
+                    f"No traceable passing evidence record for control: {control}",
+                ))
+        return AgentReport("evidence_provenance_auditor", tuple(findings))
+
+
 class ImprovementPlanner:
     """Creates a prioritized human-reviewed backlog and never executes it."""
     PRIORITY = {"block": 0, "review": 1, "info": 2}
@@ -247,6 +329,7 @@ class SAADAMultiAgentSupervisor:
             PrivacyAuditor(),
             RecoveryAuditor(),
             DependencyAuditor(),
+            EvidenceProvenanceAuditor(),
         )
         self._release_gate = ReleaseGateAgent()
         self._planner = ImprovementPlanner()
