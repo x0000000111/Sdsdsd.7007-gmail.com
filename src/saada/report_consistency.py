@@ -91,6 +91,10 @@ def validate_reports(reports: Any) -> dict[str, Any]:
                 reviews += 1
         normalized.append({"agent": agent, "findings": accepted})
 
+    missing_agents = sorted(ALLOWED_AGENTS - seen_agents)
+    for missing_agent in missing_agents:
+        errors.append({"code": "MISSING_AGENT_REPORT",
+                       "message": f"Required specialist report is missing: {missing_agent}."})
     blockers += len(errors)
     decision = "NO_GO" if blockers or reviews else "ELIGIBLE_FOR_HUMAN_REVIEW"
     return {
