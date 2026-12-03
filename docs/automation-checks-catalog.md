@@ -55,6 +55,16 @@ Uses temporary OpenAPI/WSGI fixtures to test missing route detection, legacy res
 ### Combined static-audit test suites
 `python3 -m unittest tests.test_readonly_audit_runner tests.test_identity_boundary_audit tests.test_contract_audit`
 
+### Security-matrix audit unit tests
+`python3 -m unittest tests.test_security_matrix_audit`
+
+Covers expected role/state matrices, sensitive-action grant detection, terminal-state immutability, membership-role drift, and rejection of unsupported AST expressions. These tests inspect synthetic source fixtures only.
+
+### Combined audit-tool unit tests
+`python3 -m unittest tests.test_readonly_audit_runner tests.test_identity_boundary_audit tests.test_contract_audit tests.test_security_matrix_audit`
+
+The repository includes `tests/__init__.py` so these module-qualified unittest commands resolve to this repository's test package.
+
 ## Full local read-only check sequence
 
 ```sh
