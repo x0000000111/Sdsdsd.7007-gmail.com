@@ -13,6 +13,20 @@ EXPECTED_SENSITIVE_DENY = {"deploy", "change_iam", "change_billing", "delete_dat
 EXPECTED_STATES = {"queued", "running", "blocked", "succeeded", "failed", "cancelled"}
 TERMINAL_STATES = {"succeeded", "failed", "cancelled"}
 
+def safe_value(node):
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, (ast.Set, ast.List, ast.Tuple)):
+        values = [safe_value(item) for item in node.elts]
+        return set(values) if isinstance(node, ast.Set) else values
+    if isinstance(node, ast.Dict):
+        return {safe_value(k): safe_value(v) for k, v in zip(node.keys, node.values)}
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "frozenset":
+        if len(node.args) > 1 or node.keywords:
+            raise ValueError("unsupported frozenset expression")
+        return frozenset(safe_value(node.args[0])) if node.args else frozenset()
+    raise ValueError("unsupported expression")
+
 def assignments(path: Path) -> dict:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     values = {}
@@ -23,7 +37,7 @@ def assignments(path: Path) -> dict:
             for target in targets:
                 if isinstance(target, ast.Name) and value is not None:
                     try:
-                        values[target.id] = ast.literal_eval(value)
+                        values[target.id] = safe_value(value)
                     except (ValueError, TypeError):
                         pass
     return values
