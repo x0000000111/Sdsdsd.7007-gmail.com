@@ -70,7 +70,16 @@ class RlsMigrationAuditTests(unittest.TestCase):
         self.assertEqual(result["decision"], "GAPS_DETECTED")
         self.assertIn("USING_MISSING_SUBJECT_ID", result["tables"]["tenant_memberships"]["findings"])
 
-    def test_missing_role_and_grant_ddl_require_review(self):
+
+    def test_additional_policy_is_flagged_for_review(self):
+        sql = MIGRATION + """
+        CREATE POLICY extra_tasks_policy ON tasks
+          USING (true) WITH CHECK (true);
+        """
+        result = MODULE.audit(self.make_root(sql))
+        self.assertEqual(result["decision"], "GAPS_DETECTED")
+        self.assertIn("MULTIPLE_POLICIES_REQUIRE_REVIEW", result["tables"]["tasks"]["findings"])
+\n    def test_missing_role_and_grant_ddl_require_review(self):
         result = MODULE.audit(self.make_root())
         checks = {item["check"] for item in result["findings"]}
         self.assertIn("ROLE_PROVISIONING_NOT_DEFINED_IN_MIGRATION", checks)
