@@ -353,7 +353,7 @@ class SAADAMultiAgentSupervisor:
             decision = {
                 **decision,
                 "decision": "NO_GO",
-                "blocker_count": decision["blocker_count"] + consistency["blocker_count"],
+                "blocker_count": decision["blocker_count"] + len(consistency["errors"]),
             }
         return {
             "system": "saada_multi_agent_supervisor",
