@@ -71,6 +71,7 @@ def validate_reports(reports: Any) -> dict[str, Any]:
             owner = finding.get("agent")
             message = finding.get("message")
             if (not isinstance(code, str) or not code.strip()
+                    or not isinstance(severity, str)
                     or severity not in ALLOWED_SEVERITIES
                     or owner != agent
                     or not isinstance(message, str) or not message.strip()):
