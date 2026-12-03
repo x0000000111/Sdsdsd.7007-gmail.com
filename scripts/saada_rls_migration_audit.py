@@ -32,8 +32,8 @@ def audit(root: Path) -> dict:
             rf"create\s+policy\s+{re.escape(policy)}\s+on\s+{table}\b(?P<body>.*?);",
             normalized, re.S)
         body = policy_match.group("body") if policy_match else ""
-        using = re.search(r"\busing\s*\((.*?)\)", body, re.S)
-        check = re.search(r"\bwith\s+check\s*\((.*?)\)", body, re.S)
+        using = re.search(r"\busing\s*\((.*)\)\s*with\s+check\b", body, re.S)
+        check = re.search(r"\bwith\s+check\s*\((.*)\)\s*$", body, re.S)
         using_text = using.group(1) if using else ""
         check_text = check.group(1) if check else ""
         missing = []
