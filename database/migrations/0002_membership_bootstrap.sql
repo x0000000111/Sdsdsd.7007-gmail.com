@@ -20,10 +20,10 @@ END
 $roles$;
 
 -- Enforce the intended attributes even if these roles pre-existed.
-ALTER ROLE saada_membership_fn_owner NOLOGIN NOBYPASSRLS;
-ALTER ROLE saada_membership_resolver NOLOGIN NOBYPASSRLS;
-ALTER ROLE saada_app_runtime NOLOGIN NOBYPASSRLS;
-ALTER ROLE saada_audit_publisher NOLOGIN NOBYPASSRLS;
+ALTER ROLE saada_membership_fn_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE saada_membership_resolver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE saada_app_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE saada_audit_publisher NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
 GRANT USAGE ON SCHEMA public TO saada_membership_fn_owner;
 GRANT USAGE ON SCHEMA public TO saada_membership_resolver, saada_app_runtime;
@@ -36,7 +36,7 @@ DROP POLICY IF EXISTS membership_bootstrap_lookup ON public.tenant_memberships;
 CREATE POLICY membership_bootstrap_lookup ON public.tenant_memberships
   FOR SELECT TO saada_membership_fn_owner USING (true);
 
--- This function is the only bootstrap path. It accepts a tenant external key
+-- The membership bootstrap function accepts a tenant external key
 -- and a verified token subject, returns only that subject's active membership,
 -- and never returns membership rows for other subjects or tenants.
 -- RLS policy helper: check active membership at statement time so a
