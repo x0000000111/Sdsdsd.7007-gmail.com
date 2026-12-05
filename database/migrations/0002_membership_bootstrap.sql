@@ -71,5 +71,12 @@ REVOKE ALL ON TABLE public.tenant_memberships FROM saada_app_runtime;
 REVOKE ALL ON TABLE public.tenant_memberships FROM saada_membership_resolver;
 REVOKE ALL ON FUNCTION public.resolve_active_membership(text, text) FROM saada_app_runtime;
 
+-- Runtime receives only the DML required by the current PostgreSQL repository.
+-- RLS remains mandatory; the role is neither table owner nor BYPASSRLS.
+GRANT SELECT, INSERT ON TABLE public.tasks TO saada_app_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.idempotency_keys TO saada_app_runtime;
+GRANT INSERT ON TABLE public.audit_outbox TO saada_app_runtime;
+GRANT USAGE, SELECT ON SEQUENCE public.audit_outbox_id_seq TO saada_app_runtime;
+
 -- These service roles are intentionally NOLOGIN groups. Bind dedicated LOGIN
--- identities to them only in an separately reviewed deployment procedure.
+-- identities to them only in a separately reviewed deployment procedure.
