@@ -1,15 +1,17 @@
-"""Minimal WSGI API with verified-identity role enforcement."""
+"""WSGI API with verified identity and authoritative tenant membership."""
 import json
 from .policy import is_allowed
 
 
 class SaadaApplication:
     def __init__(self, repository, identity_verifier=None, identity_project_id=None,
-                 audit_log=None):
+                 audit_log=None, membership_resolver=None, identity_tenant_key=None):
         self.repository = repository
         self._identity_verifier = identity_verifier
         self._identity_project_id = identity_project_id
         self._audit_log = audit_log
+        self._membership_resolver = membership_resolver
+        self._identity_tenant_key = identity_tenant_key
 
     def _audit(self, claims, action, outcome):
         if self._audit_log is None:
@@ -55,9 +57,29 @@ class SaadaApplication:
                 or claims.get("aud") != expected_project
                 or not isinstance(claims.get("sub"), str) or not claims.get("sub").strip()):
             return self._response(start_response, "401 Unauthorized", {"error": "identity_claims_invalid"})
-        role = claims.get("saada_role")
-        if not isinstance(role, str) or role not in {"reader", "operator", "security_reviewer"}:
-            return self._response(start_response, "403 Forbidden", {"error": "role_denied"})
+
+        # A token proves identity, not tenant membership or application role.
+        # Membership must be resolved from the authoritative database on every request.
+        if self._membership_resolver is None or not self._identity_tenant_key:
+            return self._response(
+                start_response, "503 Service Unavailable",
+                {"error": "membership_resolver_unavailable"},
+            )
+        try:
+            membership = self._membership_resolver.resolve_active_membership(
+                self._identity_tenant_key, claims["sub"]
+            )
+        except Exception:
+            return self._response(
+                start_response, "503 Service Unavailable",
+                {"error": "membership_lookup_unavailable"},
+            )
+        if not isinstance(membership, dict):
+            return self._response(start_response, "403 Forbidden", {"error": "active_membership_required"})
+        tenant_id, role = membership.get("tenant_id"), membership.get("role")
+        if (not isinstance(tenant_id, str) or not tenant_id.strip()
+                or role not in {"reader", "operator", "security_reviewer", "tenant_admin"}):
+            return self._response(start_response, "403 Forbidden", {"error": "membership_invalid"})
 
         if method == "GET":
             try:
@@ -136,7 +158,6 @@ class SaadaApplication:
             try:
                 self._audit(claims, "create_task", "succeeded")
             except Exception:
-                # The write has completed; do not falsely record it as failed.
                 return self._response(
                     start_response, "503 Service Unavailable",
                     {"error": "audit_unavailable_after_write"},
