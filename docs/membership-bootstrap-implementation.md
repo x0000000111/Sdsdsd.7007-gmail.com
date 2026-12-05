@@ -26,4 +26,4 @@ Do not grant BYPASSRLS to the app runtime or the resolver login. The function-ow
 
 ## Explicit limitations
 
-This migration does not yet replace the SQLite API repository, implement the PostgreSQL task transaction, add idempotency enforcement to the request handler, or make task writes and audit-outbox events atomic. Those remain release blockers. The migration has not been run against a live database, and no cloud/IAM/secret configuration was changed.
+The API now supports the PostgreSQL repository path: tenant-scoped reads and task creation through the atomic task/idempotency/outbox transaction, requiring an Idempotency-Key. The legacy SQLite path remains for existing local tests and is not production-safe because its task and audit writes are separate. Live PostgreSQL integration, concurrency, migration execution, and publisher delivery tests remain release blockers. The migration has not been run against a live database, and no cloud/IAM/secret configuration was changed.
