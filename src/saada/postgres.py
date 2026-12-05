@@ -130,7 +130,7 @@ class PostgresTaskRepository:
             inserted = cursor.fetchone()
             if inserted is None:
                 cursor.execute(
-                    """SELECT request_hash, response_status, response_body, expires_at
+                    """SELECT request_hash, response_status, response_body, (expires_at <= now())
                        FROM public.idempotency_keys
                        WHERE tenant_id = %s AND subject_id = %s AND idempotency_key = %s
                        FOR UPDATE""",
@@ -139,8 +139,8 @@ class PostgresTaskRepository:
                 existing = cursor.fetchone()
                 if existing is None:
                     raise RuntimeError("idempotency_record_missing_after_conflict")
-                old_hash, status, body, expires_at = existing
-                if expires_at <= datetime.now(timezone.utc):
+                old_hash, status, body, is_expired = existing
+                if is_expired:
                     cursor.execute(
                         """UPDATE public.idempotency_keys
                            SET request_hash = %s, response_status = NULL,
