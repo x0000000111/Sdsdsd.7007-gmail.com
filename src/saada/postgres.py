@@ -210,3 +210,187 @@ class PostgresTaskRepository:
             if cursor is not None:
                 cursor.close()
             connection.close()
+
+
+class AuditOutboxLeaseLost(RuntimeError):
+    """The worker no longer owns the event lease."""
+
+
+class PostgresAuditOutboxRepository:
+    """Least-privilege PostgreSQL outbox repository for a dedicated publisher role."""
+
+    def __init__(self, connection_factory, *, max_batch_size=100):
+        if not callable(connection_factory):
+            raise TypeError("connection_factory_required")
+        if not isinstance(max_batch_size, int) or not 1 <= max_batch_size <= 500:
+            raise ValueError("invalid_max_batch_size")
+        self._connection_factory = connection_factory
+        self._max_batch_size = max_batch_size
+
+    @staticmethod
+    def _validate_worker(worker_id):
+        if not isinstance(worker_id, str) or not worker_id.strip() or len(worker_id) > 128:
+            raise ValueError("invalid_worker_id")
+        return worker_id.strip()
+
+    def claim_batch(self, worker_id, *, limit=25, lease_seconds=60):
+        """Claim due events with SKIP LOCKED; stale leases can be reclaimed."""
+        worker = self._validate_worker(worker_id)
+        if not isinstance(limit, int) or not 1 <= limit <= self._max_batch_size:
+            raise ValueError("invalid_batch_limit")
+        if not isinstance(lease_seconds, int) or not 15 <= lease_seconds <= 3600:
+            raise ValueError("invalid_lease_seconds")
+        connection = self._connection_factory()
+        cursor = None
+        try:
+            cursor = connection.cursor()
+            cursor.execute("BEGIN")
+            cursor.execute(
+                """UPDATE public.audit_outbox
+                   SET dead_lettered_at = now(), locked_at = NULL, locked_by = NULL
+                   WHERE delivered_at IS NULL AND dead_lettered_at IS NULL
+                     AND delivery_attempts >= max_delivery_attempts
+                     AND (locked_at IS NULL OR locked_at < now() - (%s * interval '1 second'))""",
+                (lease_seconds,),
+            )
+            cursor.execute(
+                """WITH candidates AS (
+                     SELECT id
+                     FROM public.audit_outbox
+                     WHERE delivered_at IS NULL AND dead_lettered_at IS NULL
+                       AND next_attempt_at <= now()
+                       AND delivery_attempts < max_delivery_attempts
+                       AND (locked_at IS NULL
+                            OR locked_at < now() - (%s * interval '1 second'))
+                     ORDER BY next_attempt_at, occurred_at, id
+                     FOR UPDATE SKIP LOCKED
+                     LIMIT %s
+                   )
+                   UPDATE public.audit_outbox AS event
+                   SET delivery_attempts = event.delivery_attempts + 1,
+                       locked_at = now(), locked_by = %s
+                   FROM candidates
+                   WHERE event.id = candidates.id
+                   RETURNING event.event_id::text, event.tenant_id::text,
+                     event.actor_subject, event.action, event.resource_type,
+                     event.resource_id, event.outcome, event.request_id,
+                     event.metadata, event.occurred_at""",
+                (lease_seconds, limit, worker),
+            )
+            rows = cursor.fetchall()
+            connection.commit()
+            keys = (
+                "event_id", "tenant_id", "actor_subject", "action",
+                "resource_type", "resource_id", "outcome", "request_id",
+                "metadata", "occurred_at",
+            )
+            return [dict(zip(keys, row)) for row in rows]
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
+    def mark_delivered(self, event_id, worker_id):
+        worker = self._validate_worker(worker_id)
+        connection = self._connection_factory()
+        cursor = None
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                """UPDATE public.audit_outbox
+                   SET delivered_at = now(), locked_at = NULL, locked_by = NULL,
+                       last_error = NULL
+                   WHERE event_id = %s AND locked_by = %s
+                     AND delivered_at IS NULL AND dead_lettered_at IS NULL""",
+                (event_id, worker),
+            )
+            if cursor.rowcount != 1:
+                raise AuditOutboxLeaseLost("audit_outbox_lease_lost")
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
+    def mark_failed(
+        self, event_id, worker_id, error, *,
+        base_backoff_seconds=5, max_backoff_seconds=3600
+    ):
+        worker = self._validate_worker(worker_id)
+        if not isinstance(error, str):
+            error = type(error).__name__
+        safe_error = error.replace("\\x00", "")[:2000]
+        if not isinstance(base_backoff_seconds, int) or not 1 <= base_backoff_seconds <= 300:
+            raise ValueError("invalid_base_backoff")
+        if not isinstance(max_backoff_seconds, int) or not base_backoff_seconds <= max_backoff_seconds <= 86400:
+            raise ValueError("invalid_max_backoff")
+        connection = self._connection_factory()
+        cursor = None
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                """UPDATE public.audit_outbox
+                   SET last_error = %s,
+                       next_attempt_at = now() + (
+                         LEAST(%s::numeric,
+                           %s::numeric * power(2, GREATEST(delivery_attempts - 1, 0)))
+                         * interval '1 second'),
+                       dead_lettered_at = CASE
+                         WHEN delivery_attempts >= max_delivery_attempts THEN now()
+                         ELSE NULL END,
+                       locked_at = NULL, locked_by = NULL
+                   WHERE event_id = %s AND locked_by = %s
+                     AND delivered_at IS NULL AND dead_lettered_at IS NULL""",
+                (safe_error, max_backoff_seconds, base_backoff_seconds,
+                 event_id, worker),
+            )
+            if cursor.rowcount != 1:
+                raise AuditOutboxLeaseLost("audit_outbox_lease_lost")
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
+
+class AuditOutboxPublisher:
+    """Dispatch claimed events through an explicitly supplied delivery callback.
+
+    This class has no network client or destination configured by default.
+    Delivery occurs only when an operator supplies a callback at runtime.
+    """
+
+    def __init__(self, repository):
+        if not all(callable(getattr(repository, name, None)) for name in (
+            "claim_batch", "mark_delivered", "mark_failed"
+        )):
+            raise TypeError("audit_outbox_repository_required")
+        self._repository = repository
+
+    def run_once(self, worker_id, deliver, *, limit=25, lease_seconds=60):
+        if not callable(deliver):
+            raise TypeError("delivery_callback_required")
+        events = self._repository.claim_batch(
+            worker_id, limit=limit, lease_seconds=lease_seconds
+        )
+        delivered = 0
+        failed = 0
+        for event in events:
+            try:
+                deliver(event)
+            except Exception as exc:
+                self._repository.mark_failed(event["event_id"], worker_id, exc)
+                failed += 1
+                continue
+            self._repository.mark_delivered(event["event_id"], worker_id)
+            delivered += 1
+        return {"claimed": len(events), "delivered": delivered, "failed": failed}
