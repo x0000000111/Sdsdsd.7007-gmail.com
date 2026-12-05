@@ -5,7 +5,6 @@ resolver and verified identity token, never from request JSON.
 """
 import hashlib
 import json
-from datetime import datetime, timezone
 
 
 class IdempotencyConflict(ValueError):
