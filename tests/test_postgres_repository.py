@@ -77,6 +77,30 @@ class PostgresAtomicWriteTests(unittest.TestCase):
         self.assertNotIn("key-123456789012", audit_params[-1])
         self.assertEqual(sql[0], "BEGIN")
 
+    def test_api_audit_event_uses_tenant_scoped_outbox_transaction(self):
+        connection = FakeConnection()
+        repository = PostgresTaskRepository(lambda: connection)
+        repository.append_audit_event(
+            tenant_id="10000000-0000-4000-8000-000000000001",
+            actor_subject="verified-subject",
+            action="list_tasks",
+            outcome="succeeded",
+            request_id="request-audit-1",
+        )
+        statements = connection.fake_cursor.statements
+        self.assertEqual(statements[0][0], "BEGIN")
+        self.assertIn("set_config('app.tenant_id'", statements[1][0])
+        audit_sql, audit_params = next(
+            item for item in statements if "INSERT INTO public.audit_outbox" in item[0]
+        )
+        self.assertIn("INSERT INTO public.audit_outbox", audit_sql)
+        self.assertEqual(audit_params[0], "10000000-0000-4000-8000-000000000001")
+        self.assertEqual(audit_params[1], "verified-subject")
+        self.assertEqual(audit_params[2], "list_tasks")
+        self.assertEqual(audit_params[5], "succeeded")
+        self.assertTrue(connection.committed)
+        self.assertFalse(connection.rolled_back)
+
     def test_outbox_failure_rolls_back_task_and_idempotency(self):
         connection = FakeConnection(fail_on_audit=True)
         repository = PostgresTaskRepository(lambda: connection)
