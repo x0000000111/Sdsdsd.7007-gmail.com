@@ -44,4 +44,36 @@ BEGIN
 END
 $test$;
 
+RESET ROLE;
+INSERT INTO public.tasks (id, tenant_id, owner_subject, title)
+VALUES ('20000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000001',
+        'disabled-subject', 'Must be hidden after revocation');
+
+SET LOCAL ROLE saada_app_runtime;
+SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('app.subject_id', 'disabled-subject', true);
+
+DO $rls$
+DECLARE
+  visible_count integer;
+BEGIN
+  SELECT count(*) INTO visible_count
+  FROM public.tasks
+  WHERE owner_subject = 'disabled-subject';
+  IF visible_count <> 0 THEN
+    RAISE EXCEPTION 'inactive membership can still read tasks through RLS';
+  END IF;
+
+  BEGIN
+    INSERT INTO public.tasks (tenant_id, owner_subject, title)
+    VALUES ('10000000-0000-4000-8000-000000000001',
+            'disabled-subject', 'Must be rejected');
+    RAISE EXCEPTION 'inactive membership unexpectedly inserted a task';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$rls$;
+
 ROLLBACK;
