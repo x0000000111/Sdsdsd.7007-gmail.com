@@ -14,7 +14,16 @@ class SaadaApplication:
         self._membership_resolver = membership_resolver
         self._identity_tenant_key = identity_tenant_key
 
-    def _audit(self, claims, action, outcome):
+    def _audit(self, claims, action, outcome, *, tenant_id=None, request_id=None):
+        if hasattr(self.repository, "append_audit_event"):
+            if tenant_id is None or request_id is None:
+                raise RuntimeError("audit_context_unavailable")
+            self.repository.append_audit_event(
+                tenant_id=tenant_id, actor_subject=claims["sub"],
+                action=action, outcome=outcome, request_id=request_id,
+                resource_type="api_request",
+            )
+            return
         if self._audit_log is None:
             raise RuntimeError("audit_unavailable")
         self._audit_log.append(
@@ -82,12 +91,14 @@ class SaadaApplication:
                 or role not in {"reader", "operator", "security_reviewer", "tenant_admin"}):
             return self._response(start_response, "403 Forbidden", {"error": "membership_invalid"})
 
+        request_id = environ.get("HTTP_X_REQUEST_ID") or str(uuid.uuid4())
+
         if method == "GET":
             try:
                 if not is_allowed(role, "list_tasks"):
-                    self._audit(claims, "list_tasks", "denied")
+                    self._audit(claims, "list_tasks", "denied", tenant_id=tenant_id, request_id=request_id)
                     return self._response(start_response, "403 Forbidden", {"error": "action_denied"})
-                self._audit(claims, "list_tasks", "authorized")
+                self._audit(claims, "list_tasks", "authorized", tenant_id=tenant_id, request_id=request_id)
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
@@ -100,7 +111,7 @@ class SaadaApplication:
                     tasks = self.repository.list_for_owner(claims["sub"])
             except Exception:
                 try:
-                    self._audit(claims, "list_tasks", "failed")
+                    self._audit(claims, "list_tasks", "failed", tenant_id=tenant_id, request_id=request_id)
                 except Exception:
                     return self._response(
                         start_response, "503 Service Unavailable",
@@ -111,7 +122,7 @@ class SaadaApplication:
                     {"error": "task_listing_failed"},
                 )
             try:
-                self._audit(claims, "list_tasks", "succeeded")
+                self._audit(claims, "list_tasks", "succeeded", tenant_id=tenant_id, request_id=request_id)
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
@@ -121,7 +132,7 @@ class SaadaApplication:
 
         if not is_allowed(role, "create_task"):
             try:
-                self._audit(claims, "create_task", "denied")
+                self._audit(claims, "create_task", "denied", tenant_id=tenant_id, request_id=request_id)
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
@@ -156,7 +167,6 @@ class SaadaApplication:
                 idempotency_key = environ.get("HTTP_IDEMPOTENCY_KEY", "")
                 if not isinstance(idempotency_key, str) or not 16 <= len(idempotency_key) <= 128:
                     raise ValueError("idempotency_key_required")
-                request_id = environ.get("HTTP_X_REQUEST_ID") or str(uuid.uuid4())
                 result = self.repository.create_task_with_audit(
                     tenant_id=tenant_id, owner_subject=claims["sub"],
                     title=title.strip(), idempotency_key=idempotency_key,
@@ -170,7 +180,7 @@ class SaadaApplication:
             if not isinstance(task_id, str) or not task_id.strip() or len(task_id.strip()) > 128:
                 raise ValueError("invalid_task_id")
             try:
-                self._audit(claims, "create_task", "authorized")
+                self._audit(claims, "create_task", "authorized", tenant_id=tenant_id, request_id=request_id)
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
@@ -178,7 +188,7 @@ class SaadaApplication:
                 )
             task = self.repository.create(claims["sub"], task_id.strip(), title.strip())
             try:
-                self._audit(claims, "create_task", "succeeded")
+                self._audit(claims, "create_task", "succeeded", tenant_id=tenant_id, request_id=request_id)
             except Exception:
                 return self._response(
                     start_response, "503 Service Unavailable",
@@ -188,11 +198,17 @@ class SaadaApplication:
         except Exception as exc:
             from .postgres import IdempotencyConflict
             if isinstance(exc, IdempotencyConflict):
+                try:
+                    self._audit(claims, "create_task", "denied",
+                                tenant_id=tenant_id, request_id=request_id)
+                except Exception:
+                    return self._response(start_response, "503 Service Unavailable",
+                                          {"error": "audit_unavailable"})
                 return self._response(start_response, "409 Conflict",
                                       {"error": "idempotency_conflict"})
             if isinstance(exc, ValueError):
                 try:
-                    self._audit(claims, "create_task", "failed")
+                    self._audit(claims, "create_task", "failed", tenant_id=tenant_id, request_id=request_id)
                 except Exception:
                     return self._response(start_response, "503 Service Unavailable",
                                           {"error": "audit_unavailable"})
