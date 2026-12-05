@@ -325,7 +325,7 @@ class PostgresAuditOutboxRepository:
         worker = self._validate_worker(worker_id)
         if not isinstance(error, str):
             error = type(error).__name__
-        safe_error = error.replace("\\x00", "")[:2000]
+        safe_error = error.replace("\x00", "")[:2000]
         if not isinstance(base_backoff_seconds, int) or not 1 <= base_backoff_seconds <= 300:
             raise ValueError("invalid_base_backoff")
         if not isinstance(max_backoff_seconds, int) or not base_backoff_seconds <= max_backoff_seconds <= 86400:
