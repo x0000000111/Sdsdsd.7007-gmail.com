@@ -43,7 +43,8 @@ class TaskRepository:
                     info = self._db.execute("PRAGMA table_info(tasks)").fetchall()
                     columns = {row["name"] for row in info}
                     primary_key = {row["name"] for row in info if row["pk"]}
-                    if ("owner_id" not in columns or "created_at" not in columns\n                            or primary_key != {"owner_id", "task_id"}):
+                    if ("owner_id" not in columns or "created_at" not in columns
+                            or primary_key != {"owner_id", "task_id"}):
                         self._db.execute("ALTER TABLE tasks RENAME TO tasks_legacy_migration")
                         self._create_tasks_table()
                         legacy_rows = self._db.execute(
