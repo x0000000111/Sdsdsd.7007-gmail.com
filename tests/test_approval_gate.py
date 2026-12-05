@@ -14,8 +14,9 @@ class ApprovalGateTests(unittest.TestCase):
         self.store.close()
 
     def approval(self, reviewer="reviewer-1"):
-        return self.store.issue(subject="service-1", action="deploy", resource="staging",
-            approved_by=reviewer, expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
+        return self.gate.issue(role="security_reviewer", reviewer_id=reviewer,
+            subject="service-1", action="deploy", resource="staging",
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
 
     def test_requires_trusted_reviewer_and_exact_single_use_approval(self):
         item = self.approval()
@@ -43,6 +44,12 @@ class ApprovalGateTests(unittest.TestCase):
             action="deploy", resource="staging", approval_id=item.approval_id)
         self.assertFalse(decision.allowed)
         self.assertEqual(decision.reason, "reviewer_identity_not_verified")
+
+    def test_unverified_reviewer_cannot_issue_approval(self):
+        with self.assertRaisesRegex(PermissionError, "reviewer_identity_not_verified"):
+            self.gate.issue(role="security_reviewer", reviewer_id="unknown",
+                subject="service-1", action="deploy", resource="staging",
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=2))
 
     def test_gate_requires_verifier_at_construction(self):
         with self.assertRaisesRegex(ValueError, "trusted_reviewer_verifier_required"):
