@@ -24,15 +24,29 @@ class FakeVerifiedToken:
         }
 
 
+class FakeMembershipResolver:
+    def __init__(self, role):
+        self.role = role
+
+    def resolve_active_membership(self, tenant_external_key, verified_subject):
+        if self.role == "missing":
+            return None
+        return {"tenant_id": "10000000-0000-4000-8000-000000000001",
+                "role": self.role}
+
+
 class IdentityApiTests(unittest.TestCase):
     def setUp(self):
         self.repository = TaskRepository(":memory:")
         self.audit = AuditLog()
+        self.membership = FakeMembershipResolver("operator")
         self.app = SaadaApplication(
             self.repository,
             identity_verifier=FakeVerifiedToken("operator"),
             identity_project_id="test-project",
             audit_log=self.audit,
+            membership_resolver=self.membership,
+            identity_tenant_key="test-tenant",
         )
 
     def tearDown(self):
@@ -70,14 +84,27 @@ class IdentityApiTests(unittest.TestCase):
         self.assertTrue(response["status"].startswith("401"))
 
     def test_verified_reader_cannot_create_task(self):
-        self.app._identity_verifier = FakeVerifiedToken("reader")
+        self.membership.role = "reader"
         response = self.request(
             "POST", "/v1/tasks", {"task_id": "idp-2", "title": "Denied"}
         )
         self.assertTrue(response["status"].startswith("403"))
 
     def test_unknown_role_is_denied(self):
-        self.app._identity_verifier = FakeVerifiedToken("owner")
+        self.membership.role = "owner"
+        response = self.request("GET", "/v1/tasks")
+        self.assertTrue(response["status"].startswith("403"))
+
+    def test_token_role_claim_is_not_authoritative(self):
+        self.app._identity_verifier = FakeVerifiedToken("operator")
+        self.membership.role = "reader"
+        response = self.request(
+            "POST", "/v1/tasks", {"task_id": "role-claim", "title": "Must be denied"}
+        )
+        self.assertTrue(response["status"].startswith("403"))
+
+    def test_missing_membership_denies_access(self):
+        self.membership.role = "missing"
         response = self.request("GET", "/v1/tasks")
         self.assertTrue(response["status"].startswith("403"))
 
