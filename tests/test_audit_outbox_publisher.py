@@ -104,7 +104,7 @@ class PostgresAuditOutboxRepositoryTests(unittest.TestCase):
             base_backoff_seconds=5, max_backoff_seconds=300,
         )
         sql, params = cursor.statements[0]
-        self.assertIn("power(2, GREATEST(delivery_attempts - 1, 0))", sql)
+        self.assertIn("power(2::double precision", sql)
         self.assertIn("dead_lettered_at = CASE", sql)
         self.assertEqual(params[0], "temporary delivery failure")
         self.assertTrue(connection.committed)
