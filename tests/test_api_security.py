@@ -137,7 +137,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["error"], "audit_unavailable")
         self.assertEqual(read_calls, [])
 
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(
             app, method="POST",
             body={"task_id": "no-audit", "title": "Must not be stored"},
@@ -154,7 +154,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertTrue(status.startswith("503"))
         self.assertEqual(payload["error"], "audit_unavailable")
 
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(
             app, method="POST",
             body={"task_id": "must-not-exist", "title": "No write without audit"},
@@ -164,7 +164,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(self.repo.list_for_owner("user-1"), [])
 
     def test_tasks_are_isolated_by_verified_subject(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, _, _ = call_app(
             self.app(), method="POST",
             body={"task_id": "tenant-a-task", "title": "Private to user one"},
@@ -183,7 +183,7 @@ class ApiSecurityTests(unittest.TestCase):
                          ["tenant-a-task"])
 
     def test_task_ids_are_unique_per_tenant_not_globally(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, _, _ = call_app(
             self.app(), method="POST",
             body={"task_id": "same-id", "title": "User one"},
@@ -199,7 +199,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual([task["title"] for task in payload["tasks"]], ["User two"])
 
     def test_client_cannot_choose_task_owner(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, _, _ = call_app(
             self.app(), method="POST",
             body={"task_id": "owned-by-token", "title": "Scoped",
@@ -212,7 +212,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["tasks"], [])
 
     def test_token_role_claim_is_ignored_in_favor_of_membership(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, _, _ = call_app(self.app(), method="POST",
                                 body={"task_id": "membership-reader", "title": "Denied"})
         self.assertTrue(status.startswith("403"))
@@ -250,7 +250,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertTrue(status.startswith("403"))
 
     def test_operator_can_create_but_cannot_self_assign_role(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(self.app(), method="POST",
                                       body={"task_id": "t1", "title": "Review"})
         self.assertTrue(status.startswith("201"))
@@ -267,7 +267,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertTrue(status.startswith("401"))
 
     def test_post_requires_json_content_type(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(self.app(), method="POST",
                                       body={"task_id": "t1", "title": "Review"},
                                       content_type="text/plain")
@@ -275,7 +275,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["error"], "application_json_required")
 
     def test_malformed_content_length_returns_400_not_server_error(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(self.app(), method="POST",
                                       body={"task_id": "t1", "title": "Review"},
                                       content_length="not-a-number")
@@ -283,7 +283,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["error"], "invalid_content_length")
 
     def test_incomplete_body_is_rejected(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(self.app(), method="POST",
                                       raw_override=b'{"task_id":"t1"',
                                       content_length="30")
@@ -291,7 +291,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["error"], "incomplete_request_body")
 
     def test_oversized_task_id_is_rejected(self):
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(self.app(), method="POST",
                                       body={"task_id": "x" * 129, "title": "Review"})
         self.assertTrue(status.startswith("400"))
