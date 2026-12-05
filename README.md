@@ -39,6 +39,10 @@ Unknown roles and actions are denied. Sensitive operations such as deploy, IAM, 
 
 Task records are isolated by the verified identity subject; API clients cannot select or override the owner. Existing unscoped SQLite task rows are quarantined under a legacy sentinel and are not returned to authenticated users. `TaskRepository.backup_to(path)` creates a temporary SQLite backup, runs `PRAGMA integrity_check`, and atomically replaces the destination only after verification; the destination directory must already exist and must not be the live database. Backup files should be stored with restrictive filesystem permissions and copied to an independent protected location. Recovery should be validated against a separate database before any operational cutover. Approval records are scoped to subject, action, resource and the named reviewer, expire, and can be consumed once. Authenticated task endpoints fail closed with `503 audit_unavailable` if `audit_log` is omitted or its append operation fails; no task read or write is performed without a successful audit append. Construct `SaadaApplication(repository, identity_verifier, identity_project_id, audit_log)` with a durable audit implementation for production, and fail application startup if that dependency is unavailable. Authorized and role-denied task actions are recorded without storing bearer tokens. The included SQLite audit log forms a SHA-256 chain and serializes concurrent writes. This detects modification but is not immutable against an attacker who can rewrite the database; production requires remote append-only storage and independent retention controls.
 
+## Operations and recovery
+
+See [the isolated operations and recovery runbook](docs/operations-recovery-runbook.md) for role boundaries, backup/restore rehearsal steps, outbox operations, incident stop conditions, and production release gates. It is a procedure only; no live backup or restore has been run.
+
 ## Connector safety
 
 All connectors start unconfigured and read-only. No cloud resources, IAM, billing, deployments, third-party services or phone files are changed by this repository change.
