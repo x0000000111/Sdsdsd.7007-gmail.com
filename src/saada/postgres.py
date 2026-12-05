@@ -338,8 +338,9 @@ class PostgresAuditOutboxRepository:
                 """UPDATE public.audit_outbox
                    SET last_error = %s,
                        next_attempt_at = now() + (
-                         LEAST(%s::numeric,
-                           %s::numeric * power(2, GREATEST(delivery_attempts - 1, 0)))
+                         LEAST(%s::double precision,
+                           %s::double precision * power(2::double precision,
+                             GREATEST(delivery_attempts - 1, 0)))
                          * interval '1 second'),
                        dead_lettered_at = CASE
                          WHEN delivery_attempts >= max_delivery_attempts THEN now()
