@@ -51,6 +51,8 @@ CREATE INDEX IF NOT EXISTS audit_outbox_expired_lease_idx
   ON public.audit_outbox (locked_at, id)
   WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND locked_at IS NOT NULL;
 
+GRANT USAGE ON SCHEMA public TO saada_audit_publisher;
+
 -- The publisher may read/update only the outbox table. It receives no task,
 -- membership, tenant, sequence, INSERT, DELETE, or schema privileges.
 GRANT SELECT ON TABLE public.audit_outbox TO saada_audit_publisher;
