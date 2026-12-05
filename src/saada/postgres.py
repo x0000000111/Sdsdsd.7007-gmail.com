@@ -48,6 +48,46 @@ class PostgresTaskRepository:
                 cursor.close()
             connection.close()
 
+    def list_for_tenant_owner(self, tenant_id, owner_subject):
+        """List tasks for one verified tenant/subject pair under RLS."""
+        if not isinstance(owner_subject, str) or not owner_subject.strip():
+            raise ValueError("owner_subject_required")
+        connection = self._connection_factory()
+        cursor = None
+        try:
+            cursor = connection.cursor()
+            cursor.execute("BEGIN")
+            cursor.execute(
+                "SELECT set_config('app.tenant_id', %s, true), "
+                "set_config('app.subject_id', %s, true)",
+                (str(tenant_id), owner_subject.strip()),
+            )
+            cursor.execute(
+                """SELECT id, title, description, priority, state, created_at, updated_at
+                   FROM public.tasks
+                   WHERE tenant_id = %s AND owner_subject = %s
+                   ORDER BY created_at, id""",
+                (tenant_id, owner_subject.strip()),
+            )
+            rows = cursor.fetchall()
+            connection.commit()
+            return [
+                {
+                    "id": str(row[0]), "title": row[1], "description": row[2],
+                    "priority": row[3], "state": row[4],
+                    "created_at": row[5].isoformat() if hasattr(row[5], "isoformat") else str(row[5]),
+                    "updated_at": row[6].isoformat() if hasattr(row[6], "isoformat") else str(row[6]),
+                }
+                for row in rows
+            ]
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
     def create_task_with_audit(
         self, *, tenant_id, owner_subject, title, idempotency_key, request_id
     ):
