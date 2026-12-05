@@ -212,6 +212,55 @@ class PostgresTaskRepository:
             connection.close()
 
 
+    def append_audit_event(
+        self, *, tenant_id, actor_subject, action, outcome, request_id,
+        resource_type="api_request", resource_id=None, metadata=None
+    ):
+        """Append a non-mutating API audit event through the transactional outbox."""
+        if not isinstance(actor_subject, str) or not actor_subject.strip() or len(actor_subject) > 256:
+            raise ValueError("invalid_audit_actor")
+        if not isinstance(action, str) or not 1 <= len(action) <= 128:
+            raise ValueError("invalid_audit_action")
+        if outcome not in {"authorized", "denied", "succeeded", "failed"}:
+            raise ValueError("invalid_audit_outcome")
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 256:
+            raise ValueError("invalid_audit_request_id")
+        if not isinstance(resource_type, str) or not 1 <= len(resource_type) <= 128:
+            raise ValueError("invalid_audit_resource_type")
+        if resource_id is not None and (
+            not isinstance(resource_id, str) or len(resource_id) > 256
+        ):
+            raise ValueError("invalid_audit_resource_id")
+        safe_metadata = metadata if isinstance(metadata, dict) else {}
+        metadata_json = json.dumps(safe_metadata, sort_keys=True, separators=(",", ":"))
+        connection = self._connection_factory()
+        cursor = None
+        try:
+            cursor = connection.cursor()
+            cursor.execute("BEGIN")
+            cursor.execute(
+                "SELECT set_config('app.tenant_id', %s, true), "
+                "set_config('app.subject_id', %s, true)",
+                (str(tenant_id), actor_subject.strip()),
+            )
+            cursor.execute(
+                """INSERT INTO public.audit_outbox
+                   (tenant_id, actor_subject, action, resource_type, resource_id,
+                    outcome, request_id, metadata)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb)""",
+                (tenant_id, actor_subject.strip(), action, resource_type,
+                 resource_id, outcome, request_id.strip(), metadata_json),
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
+
 class AuditOutboxLeaseLost(RuntimeError):
     """The worker no longer owns the event lease."""
 
