@@ -38,6 +38,68 @@ CREATE POLICY membership_bootstrap_lookup ON public.tenant_memberships
 -- This function is the only bootstrap path. It accepts a tenant external key
 -- and a verified token subject, returns only that subject's active membership,
 -- and never returns membership rows for other subjects or tenants.
+-- RLS policy helper: check active membership at statement time so a
+-- membership revocation cannot leave a stale API authorization usable.
+CREATE OR REPLACE FUNCTION public.is_active_tenant_member(
+  p_tenant_id uuid,
+  p_verified_subject text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.tenant_memberships AS m
+    WHERE m.tenant_id = p_tenant_id
+      AND m.subject_id = p_verified_subject
+      AND m.active IS TRUE
+  )
+$function$;
+
+ALTER FUNCTION public.is_active_tenant_member(uuid, text)
+  OWNER TO saada_membership_fn_owner;
+REVOKE ALL ON FUNCTION public.is_active_tenant_member(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_active_tenant_member(uuid, text)
+  TO saada_app_runtime;
+
+-- Replace baseline policies with active-membership-aware versions.
+DROP POLICY IF EXISTS tenant_memberships_isolation ON public.tenant_memberships;
+CREATE POLICY tenant_memberships_isolation ON public.tenant_memberships
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+         AND subject_id = current_setting('app.subject_id', true)
+         AND active IS TRUE)
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+              AND subject_id = current_setting('app.subject_id', true)
+              AND active IS TRUE);
+
+DROP POLICY IF EXISTS tasks_tenant_isolation ON public.tasks;
+CREATE POLICY tasks_tenant_isolation ON public.tasks
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+         AND owner_subject = current_setting('app.subject_id', true)
+         AND public.is_active_tenant_member(tenant_id, owner_subject))
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+              AND owner_subject = current_setting('app.subject_id', true)
+              AND public.is_active_tenant_member(tenant_id, owner_subject));
+
+DROP POLICY IF EXISTS audit_tenant_isolation ON public.audit_outbox;
+CREATE POLICY audit_tenant_isolation ON public.audit_outbox
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+         AND public.is_active_tenant_member(tenant_id, actor_subject))
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+              AND public.is_active_tenant_member(tenant_id, actor_subject));
+
+DROP POLICY IF EXISTS idempotency_tenant_isolation ON public.idempotency_keys;
+CREATE POLICY idempotency_tenant_isolation ON public.idempotency_keys
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+         AND subject_id = current_setting('app.subject_id', true)
+         AND public.is_active_tenant_member(tenant_id, subject_id))
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+              AND subject_id = current_setting('app.subject_id', true)
+              AND public.is_active_tenant_member(tenant_id, subject_id));
+
 CREATE OR REPLACE FUNCTION public.resolve_active_membership(
   p_tenant_external_key text,
   p_verified_subject text
