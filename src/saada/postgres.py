@@ -193,7 +193,7 @@ class PostgresTaskRepository:
                    VALUES (%s, %s, 'create_task', 'task', %s,
                            'succeeded', %s, %s::jsonb)""",
                 (tenant_id, subject, str(task_id), request_id,
-                 json.dumps({"idempotency_key": idempotency_key})),
+                 json.dumps({"idempotency_used": True})),
             )
             cursor.execute(
                 """UPDATE public.idempotency_keys
