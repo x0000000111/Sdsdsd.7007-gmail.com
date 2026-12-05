@@ -224,11 +224,12 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertTrue(status.startswith("201"))
         self.claims["sub"] = "victim"
         status, payload, _ = call_app(self.app())
-        self.assertTrue(status.startswith("200"))
-        self.assertEqual(payload["tasks"], [])
+        self.assertTrue(status.startswith("403"))
+        self.assertEqual(payload["error"], "active_membership_required")
 
     def test_token_role_claim_is_ignored_in_favor_of_membership(self):
-        self.roles["user-1"] = "operator"
+        self.roles["user-1"] = "reader"
+        self.claims["saada_role"] = "operator"
         status, _, _ = call_app(self.app(), method="POST",
                                 body={"task_id": "membership-reader", "title": "Denied"})
         self.assertTrue(status.startswith("403"))
