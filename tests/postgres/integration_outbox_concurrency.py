@@ -20,7 +20,7 @@ class AuditOutboxConcurrencyIntegrationTests(unittest.TestCase):
                 "INSERT INTO public.tenants (id, external_key, display_name) VALUES (%s, %s, %s)",
                 (tenant_id, "concurrency-" + str(tenant_id), "Concurrency integration test"),
             )
-            connection.executemany(
+            connection.cursor().executemany(
                 """INSERT INTO public.audit_outbox
                    (event_id, tenant_id, actor_subject, action, resource_type,
                     resource_id, outcome, request_id, metadata)
