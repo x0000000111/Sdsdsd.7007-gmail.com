@@ -26,6 +26,7 @@ ALTER ROLE saada_app_runtime NOLOGIN NOBYPASSRLS;
 ALTER ROLE saada_audit_publisher NOLOGIN NOBYPASSRLS;
 
 GRANT USAGE ON SCHEMA public TO saada_membership_fn_owner;
+GRANT USAGE ON SCHEMA public TO saada_membership_resolver, saada_app_runtime;
 GRANT SELECT ON TABLE public.tenants, public.tenant_memberships
   TO saada_membership_fn_owner;
 
