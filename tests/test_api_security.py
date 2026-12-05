@@ -18,7 +18,7 @@ class FakeVerifier:
 
 
 def call_app(app, method="GET", body=None, token="verified-test-token",
-             content_type="application/json", content_length=None, raw_override=None):
+             content_type="application/json", content_length=None, raw_override=None, headers=None):
     raw = raw_override if raw_override is not None else (
         json.dumps(body).encode() if body is not None else b""
     )
@@ -30,6 +30,8 @@ def call_app(app, method="GET", body=None, token="verified-test-token",
         "CONTENT_LENGTH": str(len(raw)) if content_length is None else content_length,
         "wsgi.input": io.BytesIO(raw),
     }
+    if headers:
+        environ.update(headers)
     captured = {}
     def start_response(status, headers):
         captured["status"] = status
@@ -50,6 +52,20 @@ class FakeMembershipResolver:
         if role is None:
             return None
         return {"tenant_id": "10000000-0000-4000-8000-000000000001", "role": role}
+
+
+class FakeAtomicRepository:
+    def __init__(self):
+        self.calls = []
+
+    def create_task_with_audit(self, **kwargs):
+        self.calls.append(kwargs)
+        return {"status": 201, "body": {"task": {"id": "task-uuid", "title": kwargs["title"]}},
+                "replayed": False}
+
+    def list_for_tenant_owner(self, tenant_id, owner_subject):
+        self.calls.append({"tenant_id": tenant_id, "owner_subject": owner_subject})
+        return []
 
 
 class BrokenAuditLog:
@@ -260,6 +276,37 @@ class ApiSecurityTests(unittest.TestCase):
                                             "role": "security_reviewer"})
         self.assertTrue(status.startswith("400"))
         self.assertEqual(payload["error"], "role_claim_not_accepted")
+
+    def test_postgres_api_uses_membership_tenant_and_idempotency(self):
+        repository = FakeAtomicRepository()
+        self.roles["user-1"] = "operator"
+        app = SaadaApplication(
+            repository, FakeVerifier(self.claims), self.project, self.audit,
+            membership_resolver=self.membership, identity_tenant_key="saada-test-tenant"
+        )
+        status, payload, _ = call_app(
+            app, method="POST", body={"title": "Atomic task"},
+            headers={"HTTP_IDEMPOTENCY_KEY": "idempotency-key-123456",
+                     "HTTP_X_REQUEST_ID": "request-123"}
+        )
+        self.assertTrue(status.startswith("201"))
+        self.assertEqual(payload["task"]["id"], "task-uuid")
+        self.assertEqual(repository.calls[0]["tenant_id"],
+                         "10000000-0000-4000-8000-000000000001")
+        self.assertEqual(repository.calls[0]["owner_subject"], "user-1")
+        self.assertEqual(repository.calls[0]["idempotency_key"], "idempotency-key-123456")
+
+    def test_postgres_api_requires_idempotency_key(self):
+        repository = FakeAtomicRepository()
+        self.roles["user-1"] = "operator"
+        app = SaadaApplication(
+            repository, FakeVerifier(self.claims), self.project, self.audit,
+            membership_resolver=self.membership, identity_tenant_key="saada-test-tenant"
+        )
+        status, payload, _ = call_app(app, method="POST", body={"title": "Atomic task"})
+        self.assertTrue(status.startswith("400"))
+        self.assertEqual(payload["error"], "idempotency_key_required")
+        self.assertEqual(repository.calls, [])
 
     def test_project_mismatch_denies(self):
         app = SaadaApplication(self.repo, FakeVerifier(self.claims), "another-project", membership_resolver=self.membership, identity_tenant_key="saada-test-tenant")
