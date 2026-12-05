@@ -1,3 +1,4 @@
+import json
 import unittest
 from datetime import datetime, timezone
 
@@ -68,6 +69,12 @@ class PostgresAtomicWriteTests(unittest.TestCase):
         self.assertTrue(any("INSERT INTO public.tasks" in item for item in sql))
         self.assertTrue(any("INSERT INTO public.audit_outbox" in item for item in sql))
         self.assertTrue(any("UPDATE public.idempotency_keys" in item for item in sql))
+        audit_params = next(
+            params for statement, params in connection.fake_cursor.statements
+            if "INSERT INTO public.audit_outbox" in statement
+        )
+        self.assertEqual(json.loads(audit_params[-1]), {"idempotency_used": True})
+        self.assertNotIn("key-123456789012", audit_params[-1])
         self.assertEqual(sql[0], "BEGIN")
 
     def test_outbox_failure_rolls_back_task_and_idempotency(self):
