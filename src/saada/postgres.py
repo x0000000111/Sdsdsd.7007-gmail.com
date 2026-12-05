@@ -11,17 +11,15 @@ class IdempotencyConflict(ValueError):
     """The same idempotency key was reused for a different request."""
 
 
-class PostgresTaskRepository:
-    def __init__(self, connection_factory, *, idempotency_ttl_seconds=86400):
+class PostgresMembershipResolver:
+    """Uses a separate resolver-only connection identity (EXECUTE-only role)."""
+
+    def __init__(self, connection_factory):
         if not callable(connection_factory):
             raise TypeError("connection_factory_required")
-        if not isinstance(idempotency_ttl_seconds, int) or idempotency_ttl_seconds < 60:
-            raise ValueError("invalid_idempotency_ttl")
         self._connection_factory = connection_factory
-        self._idempotency_ttl_seconds = idempotency_ttl_seconds
 
     def resolve_active_membership(self, tenant_external_key, verified_subject):
-        """Resolve one active membership using the restricted SQL function."""
         if not isinstance(tenant_external_key, str) or not tenant_external_key.strip():
             raise ValueError("tenant_external_key_required")
         if not isinstance(verified_subject, str) or not verified_subject.strip():
@@ -46,6 +44,16 @@ class PostgresTaskRepository:
             if cursor is not None:
                 cursor.close()
             connection.close()
+
+
+class PostgresTaskRepository:
+    def __init__(self, connection_factory, *, idempotency_ttl_seconds=86400):
+        if not callable(connection_factory):
+            raise TypeError("connection_factory_required")
+        if not isinstance(idempotency_ttl_seconds, int) or idempotency_ttl_seconds < 60:
+            raise ValueError("invalid_idempotency_ttl")
+        self._connection_factory = connection_factory
+        self._idempotency_ttl_seconds = idempotency_ttl_seconds
 
     def list_for_tenant_owner(self, tenant_id, owner_subject):
         """List tasks for one verified tenant/subject pair under RLS."""
