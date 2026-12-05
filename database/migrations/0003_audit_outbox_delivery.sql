@@ -53,7 +53,11 @@ CREATE INDEX IF NOT EXISTS audit_outbox_expired_lease_idx
 
 -- The publisher may read/update only the outbox table. It receives no task,
 -- membership, tenant, sequence, INSERT, DELETE, or schema privileges.
-GRANT SELECT, UPDATE ON TABLE public.audit_outbox TO saada_audit_publisher;
+GRANT SELECT ON TABLE public.audit_outbox TO saada_audit_publisher;
+GRANT UPDATE (
+  delivery_attempts, next_attempt_at, locked_at, locked_by,
+  last_error, delivered_at, dead_lettered_at
+) ON TABLE public.audit_outbox TO saada_audit_publisher;
 
 DROP POLICY IF EXISTS audit_outbox_publisher_access ON public.audit_outbox;
 CREATE POLICY audit_outbox_publisher_access ON public.audit_outbox
