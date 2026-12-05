@@ -190,43 +190,20 @@ class SaadaApplication:
             if isinstance(exc, IdempotencyConflict):
                 return self._response(start_response, "409 Conflict",
                                       {"error": "idempotency_conflict"})
-            if isinstance(exc, ValueError) and str(exc) == "idempotency_record_incomplete":
-                return self._response(start_response, "409 Conflict",
-                                      {"error": "idempotency_in_progress"})
-            if not isinstance(exc, (ValueError, UnicodeError)):
+            if isinstance(exc, ValueError):
                 try:
                     self._audit(claims, "create_task", "failed")
                 except Exception:
                     return self._response(start_response, "503 Service Unavailable",
                                           {"error": "audit_unavailable"})
-                return self._response(start_response, "500 Internal Server Error",
-                                      {"error": "task_creation_failed"})
+                return self._response(start_response, "400 Bad Request", {"error": str(exc)})
+            if hasattr(self.repository, "create_task_with_audit"):
+                return self._response(start_response, "503 Service Unavailable",
+                                      {"error": "transaction_failed"})
             try:
                 self._audit(claims, "create_task", "failed")
             except Exception:
-                return self._response(
-                    start_response, "503 Service Unavailable",
-                    {"error": "audit_unavailable"},
-                )
-            return self._response(start_response, "400 Bad Request", {"error": str(exc)})
-        except (ValueError, UnicodeError) as exc:
-            try:
-                self._audit(claims, "create_task", "failed")
-            except Exception:
-                return self._response(
-                    start_response, "503 Service Unavailable",
-                    {"error": "audit_unavailable"},
-                )
-            return self._response(start_response, "400 Bad Request", {"error": str(exc)})
-        except Exception:
-            try:
-                self._audit(claims, "create_task", "failed")
-            except Exception:
-                return self._response(
-                    start_response, "503 Service Unavailable",
-                    {"error": "audit_unavailable"},
-                )
-            return self._response(
-                start_response, "500 Internal Server Error",
-                {"error": "task_creation_failed"},
-            )
+                return self._response(start_response, "503 Service Unavailable",
+                                      {"error": "audit_unavailable"})
+            return self._response(start_response, "500 Internal Server Error",
+                                  {"error": "task_creation_failed"})
