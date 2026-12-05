@@ -21,6 +21,33 @@ class PostgresTaskRepository:
         self._connection_factory = connection_factory
         self._idempotency_ttl_seconds = idempotency_ttl_seconds
 
+    def resolve_active_membership(self, tenant_external_key, verified_subject):
+        """Resolve one active membership using the restricted SQL function."""
+        if not isinstance(tenant_external_key, str) or not tenant_external_key.strip():
+            raise ValueError("tenant_external_key_required")
+        if not isinstance(verified_subject, str) or not verified_subject.strip():
+            raise ValueError("verified_subject_required")
+        connection = self._connection_factory()
+        cursor = None
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT tenant_id, role FROM public.resolve_active_membership(%s, %s)",
+                (tenant_external_key, verified_subject),
+            )
+            row = cursor.fetchone()
+            connection.commit()
+            if row is None:
+                return None
+            return {"tenant_id": str(row[0]), "role": row[1]}
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            connection.close()
+
     def create_task_with_audit(
         self, *, tenant_id, owner_subject, title, idempotency_key, request_id
     ):
