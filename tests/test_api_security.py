@@ -38,6 +38,20 @@ def call_app(app, method="GET", body=None, token="verified-test-token",
     return captured["status"], json.loads(result.decode()), captured["headers"]
 
 
+class FakeMembershipResolver:
+    def __init__(self, roles):
+        self.roles = roles
+        self.fail = False
+
+    def resolve_active_membership(self, tenant_external_key, verified_subject):
+        if self.fail:
+            raise OSError("membership database unavailable")
+        role = self.roles.get(verified_subject)
+        if role is None:
+            return None
+        return {"tenant_id": "10000000-0000-4000-8000-000000000001", "role": role}
+
+
 class BrokenAuditLog:
     def append(self, **kwargs):
         raise OSError("audit storage unavailable")
@@ -58,6 +72,8 @@ class ApiSecurityTests(unittest.TestCase):
         self.repo = TaskRepository()
         self.audit = AuditLog()
         self.project = "saada-test-project"
+        self.roles = {"user-1": "reader", "user-2": "operator"}
+        self.membership = FakeMembershipResolver(self.roles)
         self.claims = {
             "iss": "https://securetoken.google.com/" + self.project,
             "aud": self.project,
@@ -71,15 +87,16 @@ class ApiSecurityTests(unittest.TestCase):
 
     def app(self):
         return SaadaApplication(
-            self.repo, FakeVerifier(self.claims), self.project, self.audit
+            self.repo, FakeVerifier(self.claims), self.project, self.audit,
+            membership_resolver=self.membership, identity_tenant_key="saada-test-tenant"
         )
 
     def test_authenticated_api_actions_are_written_to_audit_log(self):
         audit = AuditLog()
-        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, audit)
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, audit, membership_resolver=self.membership, identity_tenant_key="saada-test-tenant")
         status, _, _ = call_app(app)
         self.assertTrue(status.startswith("200"))
-        self.claims["saada_role"] = "operator"
+        self.roles["user-1"] = "operator"
         status, _, _ = call_app(app, method="POST",
                                 body={"task_id": "audited-1", "title": "Audited"})
         self.assertTrue(status.startswith("201"))
@@ -109,7 +126,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual([event["outcome"] for event in audit.events], ["authorized"])
 
     def test_missing_audit_log_fails_closed_for_reads_and_writes(self):
-        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project)
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, membership_resolver=self.membership, identity_tenant_key="saada-test-tenant")
         read_calls = []
         original_list = self.repo.list_for_owner
         self.repo.list_for_owner = lambda owner: (
@@ -194,11 +211,29 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertTrue(status.startswith("200"))
         self.assertEqual(payload["tasks"], [])
 
-    def test_malformed_role_claim_is_denied_without_server_error(self):
-        self.claims["saada_role"] = ["operator"]
+    def test_token_role_claim_is_ignored_in_favor_of_membership(self):
+        self.claims["saada_role"] = "operator"
+        status, _, _ = call_app(self.app(), method="POST",
+                                body={"task_id": "membership-reader", "title": "Denied"})
+        self.assertTrue(status.startswith("403"))
+
+    def test_missing_membership_resolver_fails_closed(self):
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, self.audit)
+        status, payload, _ = call_app(app)
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "membership_resolver_unavailable")
+
+    def test_unknown_membership_is_denied(self):
+        self.claims["sub"] = "not-a-member"
         status, payload, _ = call_app(self.app())
         self.assertTrue(status.startswith("403"))
-        self.assertEqual(payload["error"], "role_denied")
+        self.assertEqual(payload["error"], "active_membership_required")
+
+    def test_membership_backend_failure_fails_closed(self):
+        self.membership.fail = True
+        status, payload, _ = call_app(self.app())
+        self.assertTrue(status.startswith("503"))
+        self.assertEqual(payload["error"], "membership_lookup_unavailable")
 
     def test_missing_verifier_denies_access(self):
         status, _, _ = call_app(SaadaApplication(self.repo), token="anything")
@@ -227,7 +262,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(payload["error"], "role_claim_not_accepted")
 
     def test_project_mismatch_denies(self):
-        app = SaadaApplication(self.repo, FakeVerifier(self.claims), "another-project")
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), "another-project", membership_resolver=self.membership, identity_tenant_key="saada-test-tenant")
         status, _, _ = call_app(app)
         self.assertTrue(status.startswith("401"))
 
