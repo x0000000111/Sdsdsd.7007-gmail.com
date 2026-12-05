@@ -1,5 +1,6 @@
 """WSGI API with verified identity and authoritative tenant membership."""
 import json
+import uuid
 from .policy import is_allowed
 
 
@@ -93,7 +94,10 @@ class SaadaApplication:
                     {"error": "audit_unavailable"},
                 )
             try:
-                tasks = self.repository.list_for_owner(claims["sub"])
+                if hasattr(self.repository, "list_for_tenant_owner"):
+                    tasks = self.repository.list_for_tenant_owner(tenant_id, claims["sub"])
+                else:
+                    tasks = self.repository.list_for_owner(claims["sub"])
             except Exception:
                 try:
                     self._audit(claims, "list_tasks", "failed")
@@ -142,11 +146,29 @@ class SaadaApplication:
                 raise ValueError("invalid_json_object")
             if "saada_role" in payload or "role" in payload:
                 raise ValueError("role_claim_not_accepted")
-            task_id, title = payload.get("task_id"), payload.get("title")
-            if not isinstance(task_id, str) or not task_id.strip() or len(task_id.strip()) > 128:
-                raise ValueError("invalid_task_id")
+            title = payload.get("title")
             if not isinstance(title, str) or not title.strip() or len(title.strip()) > 200:
                 raise ValueError("invalid_title")
+
+            if hasattr(self.repository, "create_task_with_audit"):
+                if "task_id" in payload:
+                    raise ValueError("task_id_is_server_assigned")
+                idempotency_key = environ.get("HTTP_IDEMPOTENCY_KEY", "")
+                if not isinstance(idempotency_key, str) or not 16 <= len(idempotency_key) <= 128:
+                    raise ValueError("idempotency_key_required")
+                request_id = environ.get("HTTP_X_REQUEST_ID") or str(uuid.uuid4())
+                result = self.repository.create_task_with_audit(
+                    tenant_id=tenant_id, owner_subject=claims["sub"],
+                    title=title.strip(), idempotency_key=idempotency_key,
+                    request_id=request_id,
+                )
+                status_code = int(result["status"])
+                status_text = "201 Created" if status_code == 201 else "200 OK"
+                return self._response(start_response, status_text, result["body"])
+
+            task_id = payload.get("task_id")
+            if not isinstance(task_id, str) or not task_id.strip() or len(task_id.strip()) > 128:
+                raise ValueError("invalid_task_id")
             try:
                 self._audit(claims, "create_task", "authorized")
             except Exception:
@@ -163,6 +185,30 @@ class SaadaApplication:
                     {"error": "audit_unavailable_after_write"},
                 )
             return self._response(start_response, "201 Created", {"task": task})
+        except Exception as exc:
+            from .postgres import IdempotencyConflict
+            if isinstance(exc, IdempotencyConflict):
+                return self._response(start_response, "409 Conflict",
+                                      {"error": "idempotency_conflict"})
+            if isinstance(exc, ValueError) and str(exc) == "idempotency_record_incomplete":
+                return self._response(start_response, "409 Conflict",
+                                      {"error": "idempotency_in_progress"})
+            if not isinstance(exc, (ValueError, UnicodeError)):
+                try:
+                    self._audit(claims, "create_task", "failed")
+                except Exception:
+                    return self._response(start_response, "503 Service Unavailable",
+                                          {"error": "audit_unavailable"})
+                return self._response(start_response, "500 Internal Server Error",
+                                      {"error": "task_creation_failed"})
+            try:
+                self._audit(claims, "create_task", "failed")
+            except Exception:
+                return self._response(
+                    start_response, "503 Service Unavailable",
+                    {"error": "audit_unavailable"},
+                )
+            return self._response(start_response, "400 Bad Request", {"error": str(exc)})
         except (ValueError, UnicodeError) as exc:
             try:
                 self._audit(claims, "create_task", "failed")
