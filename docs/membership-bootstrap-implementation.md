@@ -22,8 +22,19 @@ Do not grant BYPASSRLS to the app runtime, resolver login, or function owner. Th
 
 ## Verification
 
-`tests/postgres/test_0002_membership_bootstrap.sql` checks active membership resolution, inactive-member denial, unrelated-subject denial, and the resolver's lack of direct table-read permission. Run it only against a disposable PostgreSQL database after migrations 0001 and 0002, using a test administrator able to SET ROLE.
+`tests/postgres/test_0002_membership_bootstrap.sql` checks active membership resolution for two tenants, inactive-member denial, cross-tenant read/write isolation, statement-time revocation, NOLOGIN/NOBYPASSRLS role attributes, and the resolver/runtime lack of direct table-read permission. CI runs it only against a disposable PostgreSQL 16 service using a test administrator able to SET ROLE.
 
 ## Explicit limitations
 
-The API now supports the PostgreSQL repository path: tenant-scoped reads and task creation through the atomic task/idempotency/outbox transaction, requiring an Idempotency-Key. The legacy SQLite path remains for existing local tests and is not production-safe because its task and audit writes are separate. Live PostgreSQL integration, concurrency, migration execution, and publisher delivery tests remain release blockers. The migration has not been run against a live database, and no cloud/IAM/secret configuration was changed.
+The API now supports the PostgreSQL repository path: tenant-scoped reads and task creation through the atomic task/idempotency/outbox transaction, requiring an Idempotency-Key. The legacy SQLite path remains for existing local tests and is not production-safe because its task and audit writes are separate. CI now applies migrations 0001–0003 to a disposable PostgreSQL 16 database and runs SQL privilege/RLS tests plus a two-connection concurrency test. This verifies the code and migrations in a temporary CI database; it does not certify any live database. The migration has not been run against a live database, and no cloud/IAM/secret configuration was changed.
+
+
+## Four membership roles
+
+The API policy defines:
+- `reader`: read/list and inspect actions only.
+- `operator`: reader actions plus task creation.
+- `security_reviewer`: read/inspect plus security review; no task creation.
+- `tenant_admin`: read/inspect plus task creation in the current API surface.
+
+Membership administration, deployment, IAM, billing, destructive operations, and external writes are not exposed by this API and remain denied. A tenant-admin label does not itself grant those capabilities. Any future administrative endpoint requires its own explicit action policy, audit event, tests, and review.
