@@ -4,7 +4,7 @@ Status: implemented as a database migration on the isolated development branch; 
 
 ## Change
 
-Migration `0002_membership_bootstrap_and_outbox.sql` adds a narrow `SECURITY DEFINER` function, `public.resolve_active_membership`, to solve the membership/RLS bootstrap cycle. The function accepts only a tenant external key and a subject already verified by the identity layer. It returns the active membership role for that exact pair, or no row.
+Migration `0002_membership_bootstrap.sql` adds a narrow `SECURITY DEFINER` function, `public.resolve_active_membership`, to solve the membership/RLS bootstrap cycle. The function accepts only a tenant external key and a subject already verified by the identity layer. It returns the active membership role for that exact pair, or no row.
 
 The function owner is a dedicated NOLOGIN role with BYPASSRLS because the membership table uses FORCE ROW LEVEL SECURITY. The owner receives SELECT only on tenants and memberships. The application runtime and resolver group roles remain NOLOGIN and NOBYPASSRLS; the resolver gets EXECUTE on the one function and no direct membership-table SELECT. The function has a fixed pg_catalog search_path and schema-qualified table references. PUBLIC execution is revoked.
 
