@@ -114,8 +114,8 @@ class ApiSecurityTests(unittest.TestCase):
 
     def test_audit_failure_after_write_is_not_falsely_recorded_as_failed(self):
         audit = FailAfterAuthorizationAudit()
-        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, audit)
-        self.claims["saada_role"] = "operator"
+        app = SaadaApplication(self.repo, FakeVerifier(self.claims), self.project, audit, membership_resolver=self.membership, identity_tenant_key="saada-test-tenant")
+        self.roles["user-1"] = "operator"
         status, payload, _ = call_app(
             app, method="POST",
             body={"task_id": "audit-after-write", "title": "Created before audit outage"},
@@ -148,7 +148,7 @@ class ApiSecurityTests(unittest.TestCase):
 
     def test_audit_failure_fails_closed_for_reads_and_writes(self):
         app = SaadaApplication(
-            self.repo, FakeVerifier(self.claims), self.project, BrokenAuditLog()
+            self.repo, FakeVerifier(self.claims), self.project, BrokenAuditLog(), membership_resolver=self.membership, identity_tenant_key="saada-test-tenant"
         )
         status, payload, _ = call_app(app)
         self.assertTrue(status.startswith("503"))
