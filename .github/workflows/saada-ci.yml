@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test and dependency audit tools
-        run: python -m pip install --upgrade pip pytest pip-audit
+        run: python -m pip install --upgrade pip pytest pip-audit\n          python -m pip install -r requirements-test-postgres.txt
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
