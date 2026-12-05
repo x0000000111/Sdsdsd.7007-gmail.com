@@ -68,6 +68,15 @@ class FakeAtomicRepository:
         return []
 
 
+class FakePostgresAuditRepository(FakeAtomicRepository):
+    def __init__(self):
+        super().__init__()
+        self.audit_events = []
+
+    def append_audit_event(self, **kwargs):
+        self.audit_events.append(kwargs)
+
+
 class BrokenAuditLog:
     def append(self, **kwargs):
         raise OSError("audit storage unavailable")
@@ -277,6 +286,33 @@ class ApiSecurityTests(unittest.TestCase):
                                             "role": "security_reviewer"})
         self.assertTrue(status.startswith("400"))
         self.assertEqual(payload["error"], "role_claim_not_accepted")
+
+    def test_postgres_api_reads_and_denials_use_database_outbox_audit(self):
+        repository = FakePostgresAuditRepository()
+        self.roles["user-1"] = "reader"
+        app = SaadaApplication(
+            repository, FakeVerifier(self.claims), self.project,
+            membership_resolver=self.membership,
+            identity_tenant_key="saada-test-tenant",
+        )
+        status, payload, _ = call_app(
+            app, headers={"HTTP_X_REQUEST_ID": "request-audit-123"}
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(payload["tasks"], [])
+        self.assertEqual(
+            [event["outcome"] for event in repository.audit_events],
+            ["authorized", "succeeded"],
+        )
+        self.assertTrue(all(
+            event["tenant_id"] == "10000000-0000-4000-8000-000000000001"
+            and event["request_id"] == "request-audit-123"
+            for event in repository.audit_events
+        ))
+
+        status, _, _ = call_app(app, method="POST", body={"title": "Not allowed"})
+        self.assertTrue(status.startswith("403"))
+        self.assertEqual(repository.audit_events[-1]["outcome"], "denied")
 
     def test_postgres_api_uses_membership_tenant_and_idempotency(self):
         repository = FakeAtomicRepository()
