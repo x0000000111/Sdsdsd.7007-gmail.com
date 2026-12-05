@@ -1,4 +1,5 @@
-"""SQLite task repository with per-identity tenant scoping."""
+"""SQLite task repository with per-identity tenant scoping and safe legacy migration."""
+import json
 import os
 import sqlite3
 import tempfile
@@ -7,8 +8,13 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 
+LEGACY_OWNER_ID = "__legacy_unassigned__"
+
+
 class TaskRepository:
     def __init__(self, path=":memory:"):
+        if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+            raise ValueError("database_path_required")
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.RLock()
@@ -18,6 +24,16 @@ class TaskRepository:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                self._db.execute("""
+                    CREATE TABLE IF NOT EXISTS legacy_tasks_quarantine (
+                        source_table TEXT NOT NULL,
+                        row_number INTEGER NOT NULL,
+                        task_id TEXT,
+                        record_json TEXT NOT NULL,
+                        quarantined_at TEXT NOT NULL,
+                        PRIMARY KEY(source_table, row_number)
+                    )
+                """)
                 exists = self._db.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'"
                 ).fetchone()
@@ -30,21 +46,42 @@ class TaskRepository:
                     if "owner_id" not in columns or primary_key != {"owner_id", "task_id"}:
                         self._db.execute("ALTER TABLE tasks RENAME TO tasks_legacy_migration")
                         self._create_tasks_table()
-                        legacy_columns = {
-                            row["name"] for row in self._db.execute(
-                                "PRAGMA table_info(tasks_legacy_migration)"
-                            ).fetchall()
-                        }
-                        if {"task_id", "title", "created_at"}.issubset(legacy_columns):
-                            owner_expr = (
-                                "owner_id" if "owner_id" in legacy_columns
-                                else "'__legacy_unassigned__'"
-                            )
+                        legacy_rows = self._db.execute(
+                            "SELECT * FROM tasks_legacy_migration"
+                        ).fetchall()
+                        migrated_at = datetime.now(timezone.utc).isoformat()
+                        for row_number, row in enumerate(legacy_rows):
+                            record = dict(row)
+                            task_id = record.get("task_id")
                             self._db.execute(
-                                "INSERT OR IGNORE INTO tasks(task_id,title,created_at,owner_id) "
-                                f"SELECT task_id,title,created_at,{owner_expr} "
-                                "FROM tasks_legacy_migration"
+                                """INSERT INTO legacy_tasks_quarantine
+                                   (source_table,row_number,task_id,record_json,quarantined_at)
+                                   VALUES(?,?,?,?,?)""",
+                                ("tasks", row_number, task_id,
+                                 json.dumps(record, sort_keys=True, separators=(",", ":")),
+                                 migrated_at),
                             )
+                            # Preserve a usable, unassigned task view where the
+                            # legacy schema contains the minimum identifying fields.
+                            title = record.get("title")
+                            if isinstance(task_id, str) and task_id.strip() and isinstance(title, str):
+                                owner_id = record.get("owner_id")
+                                if not isinstance(owner_id, str) or not owner_id.strip():
+                                    owner_id = LEGACY_OWNER_ID
+                                created_at = record.get("created_at")
+                                if not isinstance(created_at, str) or not created_at.strip():
+                                    created_at = migrated_at
+                                self._db.execute(
+                                    """INSERT OR IGNORE INTO tasks
+                                       (task_id,title,created_at,owner_id) VALUES(?,?,?,?)""",
+                                    (task_id.strip(), title.strip() or "[legacy task]",
+                                     created_at, owner_id.strip()),
+                                )
+                        quarantined = self._db.execute(
+                            "SELECT COUNT(*) FROM legacy_tasks_quarantine WHERE source_table='tasks'"
+                        ).fetchone()[0]
+                        if quarantined < len(legacy_rows):
+                            raise sqlite3.DatabaseError("legacy_quarantine_verification_failed")
                         self._db.execute("DROP TABLE tasks_legacy_migration")
                 self._db.execute(
                     "CREATE INDEX IF NOT EXISTS idx_tasks_owner_created "
@@ -75,7 +112,7 @@ class TaskRepository:
             try:
                 self._db.execute(
                     "INSERT INTO tasks(task_id,title,created_at,owner_id) VALUES(?,?,?,?)",
-                    (task_id, title, now, owner_id),
+                    (task_id, title, now, owner_id.strip()),
                 )
                 self._db.commit()
             except sqlite3.IntegrityError as exc:
@@ -89,7 +126,7 @@ class TaskRepository:
             rows = self._db.execute(
                 """SELECT task_id,title,created_at FROM tasks
                    WHERE owner_id=? ORDER BY created_at, task_id""",
-                (owner_id,),
+                (owner_id.strip(),),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -100,7 +137,6 @@ class TaskRepository:
         target = Path(destination).expanduser().resolve()
         if not target.parent.is_dir():
             raise ValueError("backup_directory_missing")
-
         temporary_path = None
         with self._lock:
             source = self._db.execute("PRAGMA database_list").fetchone()["file"]
