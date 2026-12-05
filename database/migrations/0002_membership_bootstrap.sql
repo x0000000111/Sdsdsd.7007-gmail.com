@@ -5,22 +5,22 @@
 DO $roles$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'saada_membership_fn_owner') THEN
-    CREATE ROLE saada_membership_fn_owner NOLOGIN BYPASSRLS;
+    EXECUTE 'CREATE ROLE saada_membership_fn_owner NOLOGIN NOBYPASSRLS';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'saada_membership_resolver') THEN
-    CREATE ROLE saada_membership_resolver NOLOGIN NOBYPASSRLS;
+    EXECUTE 'CREATE ROLE saada_membership_resolver NOLOGIN NOBYPASSRLS';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'saada_app_runtime') THEN
-    CREATE ROLE saada_app_runtime NOLOGIN NOBYPASSRLS;
+    EXECUTE 'CREATE ROLE saada_app_runtime NOLOGIN NOBYPASSRLS';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'saada_audit_publisher') THEN
-    CREATE ROLE saada_audit_publisher NOLOGIN NOBYPASSRLS;
+    EXECUTE 'CREATE ROLE saada_audit_publisher NOLOGIN NOBYPASSRLS';
   END IF;
 END
 $roles$;
 
 -- Enforce the intended attributes even if these roles pre-existed.
-ALTER ROLE saada_membership_fn_owner NOLOGIN BYPASSRLS;
+ALTER ROLE saada_membership_fn_owner NOLOGIN NOBYPASSRLS;
 ALTER ROLE saada_membership_resolver NOLOGIN NOBYPASSRLS;
 ALTER ROLE saada_app_runtime NOLOGIN NOBYPASSRLS;
 ALTER ROLE saada_audit_publisher NOLOGIN NOBYPASSRLS;
@@ -28,6 +28,12 @@ ALTER ROLE saada_audit_publisher NOLOGIN NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO saada_membership_fn_owner;
 GRANT SELECT ON TABLE public.tenants, public.tenant_memberships
   TO saada_membership_fn_owner;
+
+-- A dedicated SELECT policy gives the NOLOGIN function owner only the row
+-- visibility needed by the fixed, parameterized resolver function.
+DROP POLICY IF EXISTS membership_bootstrap_lookup ON public.tenant_memberships;
+CREATE POLICY membership_bootstrap_lookup ON public.tenant_memberships
+  FOR SELECT TO saada_membership_fn_owner USING (true);
 
 -- This function is the only bootstrap path. It accepts a tenant external key
 -- and a verified token subject, returns only that subject's active membership,
