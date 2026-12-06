@@ -2,10 +2,6 @@ plugins {
     id "com.android.application"
 }
 
-dependencies {
-    testImplementation "junit:junit:4.13.2"
-}
-
 android {
     namespace "org.saada.agent"
     compileSdk 35
