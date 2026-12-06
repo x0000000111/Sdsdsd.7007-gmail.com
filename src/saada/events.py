@@ -47,7 +47,7 @@ def validate_event(event_id, event_type, data, occurred_at, max_bytes=MAX_EVENT_
     """Validate and return a normalized event envelope or raise ValueError."""
     if not isinstance(event_id, str) or not EVENT_ID_RE.fullmatch(event_id):
         raise ValueError("invalid_event_id")
-    if event_type not in EVENT_TYPES:
+    if not isinstance(event_type, str) or event_type not in EVENT_TYPES:
         raise ValueError("unsupported_event_type")
     _validate_timestamp(occurred_at)
     if not isinstance(data, dict):
@@ -60,13 +60,13 @@ def validate_event(event_id, event_type, data, occurred_at, max_bytes=MAX_EVENT_
     elif event_type == "status":
         if set(data) - {"state", "summary"}:
             raise ValueError("unsupported_status_field")
-        if data.get("state") not in {"healthy", "degraded", "unavailable"}:
+        if not isinstance(data.get("state"), str) or data.get("state") not in {"healthy", "degraded", "unavailable"}:
             raise ValueError("invalid_status_state")
         _validate_summary(data.get("summary"))
     elif event_type == "alert":
         if set(data) - {"severity", "code", "summary"}:
             raise ValueError("unsupported_alert_field")
-        if data.get("severity") not in {"info", "warning", "critical"}:
+        if not isinstance(data.get("severity"), str) or data.get("severity") not in {"info", "warning", "critical"}:
             raise ValueError("invalid_alert_severity")
         code = data.get("code")
         if not isinstance(code, str) or not re.fullmatch(r"[A-Z0-9_]{1,64}", code):
