@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.InputType;
+import android.text.InputFilter;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -96,7 +97,7 @@ public final class MainActivity extends Activity {
         EditText field = new EditText(this);
         field.setHint(hint);
         field.setTextSize(14);
-        field.setSingleLine(true);
+        boolean multiLine = (inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;\n        field.setSingleLine(!multiLine);\n        if (multiLine) {\n            field.setMinLines(2);\n            field.setMaxLines(4);\n            field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4000) });\n        } else {\n            field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(16) });\n        }
         field.setInputType(inputType);
         field.setGravity(Gravity.RIGHT);
         field.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -112,7 +113,7 @@ public final class MainActivity extends Activity {
     private void addSiroPanel(LinearLayout page) {
         LinearLayout panel = card();
         panel.addView(label("بوابة SIRO للمقارنة", 18, true));
-        panel.addView(label("أدخل مخرجات خبيرين للمقارنة التجريبية. هذه الواجهة لا تشغّل نموذج ذكاء اصطناعي؛ ولا تعتبر الثقة أو الأدلة المدخلة حقائق متحققة.", 13, false));
+        panel.addView(label("أدخل مخرجات خبيرين للمقارنة التجريبية. هذه الواجهة لا تشغّل نموذج ذكاء اصطناعي؛ ولا تعتبر الثقة أو الأدلة المدخلة حقائق متحققة. لا تضع بيانات شخصية أو أسراراً في هذه الحقول.", 13, false));
 
         EditText answerA = decisionField("إجابة الخبير A", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         EditText answerB = decisionField("إجابة الخبير B", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -137,7 +138,7 @@ public final class MainActivity extends Activity {
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, riskLabels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        risk.setAdapter(adapter);
+        risk.setAdapter(adapter);\n        risk.setSelection(1); // Safer default: medium risk always routes to human review.
         panel.addView(label("تصنيف المخاطر", 14, true));
         panel.addView(risk);
 
