@@ -127,3 +127,32 @@ Do not label the system continuously monitored, deployed, fully isolated, or sov
 ## 8. Change control
 
 This standard is a baseline for future project designs. Project-specific deviations must be documented with rationale, owner, risk, compensating controls, approval, and expiry. Updating this document does not itself deploy or alter any infrastructure.
+
+
+## 9. Cumulative learning and controlled reuse
+
+SAADA SSI projects should improve through evidence-backed reuse of prior experience, without copying unverified assumptions or carrying forward old weaknesses.
+
+### Learning loop
+1. **Capture:** collect relevant test results, incidents, near misses, drift findings, security reviews, cost observations, and operator feedback.
+2. **Classify:** label each item by environment, component, severity, confidence, date, and whether it is verified or only suspected.
+3. **Extract:** convert verified findings into a concise lesson: context, root cause, impact, corrective action, and prevention test.
+4. **Generalize:** identify which controls apply to all projects and which are environment-specific. Do not transfer secrets, personal data, credentials, or unnecessary operational details.
+5. **Review:** require technical review for security-sensitive lessons and an owner for each proposed standard change.
+6. **Test:** encode reusable lessons as policy tests, CI checks, runbooks, threat-model updates, or configuration defaults where appropriate.
+7. **Adopt:** version the standard, record the source evidence and approval, and roll changes out incrementally.
+8. **Measure:** compare subsequent test results, incidents, drift, and cost outcomes to confirm that the lesson actually improved the system.
+9. **Retire:** mark obsolete lessons and controls as superseded, preserving their history and rationale rather than silently deleting them.
+
+### Reuse safeguards
+- Never treat an earlier success as proof that a new environment is safe.
+- Revalidate assumptions against the target project's topology, IAM, policies, provider versions, data classification, and cost model.
+- Prefer reusable tests and documented decision records over blindly copying infrastructure.
+- Preserve failed experiments as learning evidence, but do not promote unsafe configurations into templates.
+- Keep a traceable chain from lesson → proposed control → test → approval → adoption → measured outcome.
+- Changes to deployment, identity, network exposure, billing, or data movement remain subject to specific human approval.
+
+### Minimum lesson record
+Each durable lesson should contain: lesson ID; observed date (UTC); affected project/environment; evidence references; verified status and confidence; impact/severity; root cause or uncertainty; recommendation; proposed preventive test; owner/reviewer; approval status; adoption commit; and follow-up measurement date/result.
+
+The cumulative-learning process improves the reference model; it does not authorize background execution, external synchronization, automatic remediation, or deployment.
