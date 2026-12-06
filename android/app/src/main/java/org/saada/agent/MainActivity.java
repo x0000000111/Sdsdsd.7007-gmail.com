@@ -97,7 +97,15 @@ public final class MainActivity extends Activity {
         EditText field = new EditText(this);
         field.setHint(hint);
         field.setTextSize(14);
-        boolean multiLine = (inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;\n        field.setSingleLine(!multiLine);\n        if (multiLine) {\n            field.setMinLines(2);\n            field.setMaxLines(4);\n            field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4000) });\n        } else {\n            field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(16) });\n        }
+        boolean multiLine = (inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+        field.setSingleLine(!multiLine);
+        if (multiLine) {
+            field.setMinLines(2);
+            field.setMaxLines(4);
+            field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4000) });
+        } else {
+            field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(16) });
+        }
         field.setInputType(inputType);
         field.setGravity(Gravity.RIGHT);
         field.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -138,7 +146,8 @@ public final class MainActivity extends Activity {
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, riskLabels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        risk.setAdapter(adapter);\n        risk.setSelection(1); // Safer default: medium risk always routes to human review.
+        risk.setAdapter(adapter);
+        risk.setSelection(1); // Safer default: medium risk always routes to human review.
         panel.addView(label("تصنيف المخاطر", 14, true));
         panel.addView(risk);
 
@@ -175,10 +184,15 @@ public final class MainActivity extends Activity {
                 if (decision.outcome == SiroDecisionEngine.Outcome.ACCEPT) status = "قبول ضمن الحدود المحددة";
                 else if (decision.outcome == SiroDecisionEngine.Outcome.REVIEW) status = "مراجعة بشرية مطلوبة";
                 else status = "امتناع آمن";
-                result.setText("النتيجة: " + status + "\nالسبب: " + decision.reason
-                        + "\nاتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
-                        + "\nأقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
-                        + "\n\nتنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
+                result.setText("النتيجة: " + status + "
+السبب: " + decision.reason
+                        + "
+اتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
+                        + "
+أقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
+                        + "
+
+تنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
             } catch (Exception error) {
                 result.setText("تعذر التقييم: أدخل جميع الحقول بأرقام صحيحة، وتأكد أن النسب بين 0 و100.");
             }
