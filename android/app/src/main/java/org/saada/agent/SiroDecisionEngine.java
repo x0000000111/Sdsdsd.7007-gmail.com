@@ -78,7 +78,7 @@ public final class SiroDecisionEngine {
         if (!validExpert(request.expertA) || !validExpert(request.expertB)) {
             return decision(Outcome.ABSTAIN, "MISSING_OR_INVALID_EXPERT_OUTPUT", false, 0.0);
         }
-        if (!Double.isFinite(request.outOfDistributionScore)
+        if (request.expertA.expertId.equals(request.expertB.expertId)) {\n            return decision(Outcome.ABSTAIN, "EXPERT_IDENTITIES_NOT_DISTINCT", false, 0.0);\n        }\n        if (!Double.isFinite(request.outOfDistributionScore)
                 || request.outOfDistributionScore < 0.0
                 || request.outOfDistributionScore > 1.0) {
             return decision(Outcome.ABSTAIN, "INVALID_OOD_SCORE", false, 0.0);
