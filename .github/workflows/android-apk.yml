@@ -59,6 +59,8 @@ jobs:
           grep -q 'AES/GCM/NoPadding' android/app/src/main/java/org/saada/agent/EncryptedLocalVault.java
           grep -q 'setKeySize(256)' android/app/src/main/java/org/saada/agent/EncryptedLocalVault.java
           grep -q 'INDEPENDENT_CALIBRATION_NOT_VERIFIED' android/app/src/main/java/org/saada/agent/SiroDecisionEngine.java
+          grep -q 'EXPERT_IDENTITIES_NOT_DISTINCT' android/app/src/main/java/org/saada/agent/SiroDecisionEngine.java
+          grep -q 'LengthFilter(4000)' android/app/src/main/java/org/saada/agent/MainActivity.java
           grep -q 'never replace unreadable encrypted data' android/app/src/main/java/org/saada/agent/MainActivity.java
 
       - name: Run SIRO deterministic safety tests (JDK only)
