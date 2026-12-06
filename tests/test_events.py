@@ -86,8 +86,8 @@ class EventContractTests(unittest.TestCase):
                            {"state": "healthy", "summary": "ok"},
                            self.timestamp, max_bytes=10)
 
-    def test_non_json_values_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, "event_data_must_be_json_serializable"):
+    def test_non_string_summary_values_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "invalid_event_summary"):
             validate_event("evt1", "status",
                            {"state": "healthy", "summary": object()}, self.timestamp)
 
