@@ -92,5 +92,19 @@ class EventContractTests(unittest.TestCase):
                            {"state": "healthy", "summary": object()}, self.timestamp)
 
 
+    def test_unhashable_event_type_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unsupported_event_type"):
+            validate_event("evt1", [], {}, self.timestamp)
+
+    def test_unhashable_status_and_severity_values_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "invalid_status_state"):
+            validate_event("evt1", "status",
+                           {"state": [], "summary": "ok"}, self.timestamp)
+        with self.assertRaisesRegex(ValueError, "invalid_alert_severity"):
+            validate_event("evt2", "alert",
+                           {"severity": {}, "code": "ALERT", "summary": "ok"},
+                           self.timestamp)
+
+
 if __name__ == "__main__":
     unittest.main()
