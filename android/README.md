@@ -2,13 +2,14 @@
 
 Native Android prototype, Arabic-first, offline-first.
 
-## Included in version 0.5.0 development
+## Included in version 0.6.0 development
 
 - Includes the 0.3.0 encrypted local notebook features listed below.
 - Adds a manual dual-expert comparison panel in the Android app, connected to the deterministic SIRO decision gate.
+- Rejects duplicate expert identities, bounds manual input lengths, and defaults the risk selector to medium so the first decision requires human review.
 - SIRO accepts manually entered expert answers, confidence, evidence counts, OOD estimate, and risk class; it reports accept/review/abstain decisions.
 - Independent calibration is deliberately marked unverified in the UI, so this prototype cannot promote a result to final acceptance.
-- The panel does not run AI models; all expert outputs and assessment values are user-supplied. Unit tests cover the underlying decision gate.
+- The panel does not run AI models; all expert outputs and assessment values are user-supplied. The dependency-free SIRO test harness covers the underlying decision gate, including duplicate expert identity.
 
 - Arabic home screen and local operating/privacy status.
 - Private local knowledge notebook: add, search, delete individual notes, and clear all notes with confirmation.
