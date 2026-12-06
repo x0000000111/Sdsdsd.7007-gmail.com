@@ -1,0 +1,40 @@
+# Example configuration only. Copy and review before use.
+# External integrations remain disabled by default.
+app:
+  name: SAADA
+  environment: local
+  locale: ar
+  direction: rtl
+
+data:
+  schema_version: "1.0"
+  local_store: sqlite
+  central_store: postgresql
+  vector_index: optional
+
+security:
+  default_access: read_only
+  require_verified_identity: true
+  audit_required_for_authenticated_requests: true
+  secrets_from_environment_only: true
+
+connectors:
+  enabled: false
+  mode: read_only
+  cloud:
+    enabled: false
+  github:
+    enabled: false
+
+sync:
+  enabled: false
+  strategy: event_log
+  conflict_detection: true
+  sensitive_changes_require_review: true
+  last_write_wins_for_sensitive_data: false
+
+deployment:
+  enabled: false
+  billing_changes_allowed: false
+  iam_changes_allowed: false
+  external_writes_allowed: false
