@@ -1,22 +1,27 @@
-# SAADA Android bootstrap
+# SAADA Android
 
-This directory contains the first native Android shell for SAADA.
+Native Android prototype, Arabic-first, offline-first.
 
-## Scope
+## Included in version 0.2.0
 
-- Arabic-first local home screen.
-- No Android INTERNET permission and no network SDK dependencies.
-- Android local app data only; backup is disabled in the manifest.
-- No cloud deployment, account linking, analytics, or automatic data transfer.
-- The internal Python engine and dual-engine orchestration are not yet embedded in this APK. They require a separately tested integration layer.
+- Arabic home screen and local operating/privacy status.
+- Private local knowledge notebook backed by Android SharedPreferences.
+- Add, search, delete individual notes, and clear all notes with confirmation.
+- Limits: 100 notes, 2,000 characters per note.
+- No Android INTERNET permission, network SDK, analytics, cloud sync, or automatic data transfer.
+- Android app backup is disabled in the manifest.
+
+## Important boundaries
+
+- Notes remain in this app's private local storage on this device.
+- Clearing app data or uninstalling the app may permanently erase notes.
+- This prototype does not yet provide encrypted export/import or device-to-device migration.
+- The Python SAADA engine and dual-engine reasoning are not embedded or connected in this APK. The screen explicitly identifies that work as pending.
+- This is a debug APK signed for development, not a production release.
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK using Java 17, Gradle 8.9, Android SDK 35, and Android Gradle Plugin 8.7.3.
-
-The APK is a development artifact, not a production-signed release. Do not distribute it as a production build.
-
-## Local build
+The GitHub Actions workflow uses Java 17, Gradle 8.9, Android SDK 35, and Android Gradle Plugin 8.7.3.
 
 From this directory, with Android SDK 35 and Gradle 8.9 installed:
 
@@ -24,8 +29,6 @@ From this directory, with Android SDK 35 and Gradle 8.9 installed:
 gradle assembleDebug
 ```
 
-Output:
+Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-`app/build/outputs/apk/debug/app-debug.apk`
-
-No cloud resources or billing settings are configured by this project.
+No cloud resources or billing configuration are used by this project.
