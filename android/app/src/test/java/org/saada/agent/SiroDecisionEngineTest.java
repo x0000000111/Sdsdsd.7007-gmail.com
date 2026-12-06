@@ -84,6 +84,12 @@ public final class SiroDecisionEngineTest {
                 SiroDecisionEngine.Risk.LOW, Double.NaN, false, true));
         check(d.outcome == SiroDecisionEngine.Outcome.ABSTAIN, "invalid OOD score abstains");
 
+        d = engine.evaluate(request(expert("A", "same", .95, 5), expert("A", "same", .95, 5),
+                SiroDecisionEngine.Risk.LOW, .01, false, true));
+        check(d.outcome == SiroDecisionEngine.Outcome.ABSTAIN
+                && "EXPERT_IDENTITIES_NOT_DISTINCT".equals(d.reason),
+                "duplicate expert identity abstains");
+
         check(engine.evaluate(null).outcome == SiroDecisionEngine.Outcome.ABSTAIN,
                 "null request abstains");
 
