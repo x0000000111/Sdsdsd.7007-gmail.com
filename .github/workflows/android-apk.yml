@@ -61,9 +61,16 @@ jobs:
           grep -q 'INDEPENDENT_CALIBRATION_NOT_VERIFIED' android/app/src/main/java/org/saada/agent/SiroDecisionEngine.java
           grep -q 'never replace unreadable encrypted data' android/app/src/main/java/org/saada/agent/MainActivity.java
 
-      - name: Run SIRO deterministic safety tests
+      - name: Run SIRO deterministic safety tests (JDK only)
         working-directory: android
-        run: gradle testDebugUnitTest --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/saada-siro-tests"
+          javac -d "$RUNNER_TEMP/saada-siro-tests" \
+            app/src/main/java/org/saada/agent/SiroDecisionEngine.java \
+            app/src/test/java/org/saada/agent/SiroDecisionEngineTest.java
+          java -cp "$RUNNER_TEMP/saada-siro-tests" org.saada.agent.SiroDecisionEngineTest
 
       - name: Build debug APK
         working-directory: android
