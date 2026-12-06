@@ -184,10 +184,10 @@ public final class MainActivity extends Activity {
                 if (decision.outcome == SiroDecisionEngine.Outcome.ACCEPT) status = "قبول ضمن الحدود المحددة";
                 else if (decision.outcome == SiroDecisionEngine.Outcome.REVIEW) status = "مراجعة بشرية مطلوبة";
                 else status = "امتناع آمن";
-                result.setText("النتيجة: " + status + "\\nالسبب: " + decision.reason
-                        + "\\nاتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
-                        + "\\nأقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
-                        + "\\n\\nتنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
+                result.setText("النتيجة: " + status + "\nالسبب: " + decision.reason
+                        + "\nاتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
+                        + "\nأقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
+                        + "\n\nتنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
             } catch (Exception error) {
                 result.setText("تعذر التقييم: أدخل جميع الحقول بأرقام صحيحة، وتأكد أن النسب بين 0 و100.");
             }
