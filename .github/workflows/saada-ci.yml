@@ -19,10 +19,16 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test and dependency audit tools
-        run: python -m pip install --upgrade pip pytest pip-audit
+        run: python -m pip install --upgrade pip pytest pip-audit -r requirements-test.txt
       - name: Audit identity runtime dependencies
         run: python -m pip_audit -r requirements-identity.txt
       - name: Audit Google Cloud connector dependencies
         run: python -m pip_audit -r requirements-google-cloud.txt
+      - name: Audit test-only dependencies
+        run: python -m pip_audit -r requirements-test.txt
+      - name: Simulate synthetic learning events
+        run: python scripts/simulate_learning_events.py
+      - name: Validate JSON Schema contract and dual-engine gate
+        run: python scripts/validate_learning_contract.py
       - name: Run tests
         run: python -m pytest -q
