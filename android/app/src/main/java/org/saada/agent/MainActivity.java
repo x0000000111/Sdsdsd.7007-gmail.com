@@ -29,6 +29,7 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     private static final String PREFS = "saada_local_vault";
     private static final String NOTES_KEY = "notes_v1";
+    private static final String ENCRYPTED_NOTES_KEY = "notes_enc_v1";
     private static final int MAX_NOTES = 100;
     private static final int MAX_NOTE_LENGTH = 2000;
 
@@ -38,6 +39,7 @@ public final class MainActivity extends Activity {
     private LinearLayout notesContainer;
     private TextView countLabel;
     private JSONArray notes;
+    private boolean vaultAvailable = true;
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
@@ -88,15 +90,43 @@ public final class MainActivity extends Activity {
 
     private JSONArray loadNotes() {
         try {
-            return new JSONArray(preferences.getString(NOTES_KEY, "[]"));
-        } catch (JSONException error) {
+            if (preferences.contains(ENCRYPTED_NOTES_KEY)) {
+                return new JSONArray(EncryptedLocalVault.decrypt(
+                        preferences.getString(ENCRYPTED_NOTES_KEY, "")));
+            }
+            String legacy = preferences.getString(NOTES_KEY, null);
+            if (legacy == null || legacy.isEmpty()) return new JSONArray();
+
+            // One-time migration: write encrypted data successfully before removing plaintext.
+            String encrypted = EncryptedLocalVault.encrypt(legacy);
+            boolean saved = preferences.edit()
+                    .putString(ENCRYPTED_NOTES_KEY, encrypted)
+                    .remove(NOTES_KEY)
+                    .commit();
+            if (!saved) throw new IllegalStateException("Could not migrate local notes");
+            return new JSONArray(legacy);
+        } catch (Exception error) {
+            // Fail closed: never replace unreadable encrypted data with an empty vault.
+            vaultAvailable = false;
             return new JSONArray();
         }
     }
 
-    private void persistNotes() {
-        preferences.edit().putString(NOTES_KEY, notes.toString()).apply();
-        renderNotes();
+    private boolean persistNotes(JSONArray updated) {
+        if (!vaultAvailable) return false;
+        try {
+            String encrypted = EncryptedLocalVault.encrypt(updated.toString());
+            boolean saved = preferences.edit()
+                    .putString(ENCRYPTED_NOTES_KEY, encrypted)
+                    .remove(NOTES_KEY)
+                    .commit();
+            if (!saved) return false;
+            notes = updated;
+            renderNotes();
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
     }
 
     private void saveNote() {
@@ -117,10 +147,14 @@ public final class MainActivity extends Activity {
         try {
             note.put("text", value);
             note.put("created", System.currentTimeMillis());
-            notes.put(note);
-            persistNotes();
+            JSONArray updated = new JSONArray(notes.toString());
+            updated.put(note);
+            if (!persistNotes(updated)) {
+                Toast.makeText(this, "تعذر الحفظ الآمن؛ لم يتم تغيير المحفوظات", Toast.LENGTH_LONG).show();
+                return;
+            }
             noteEditor.setText("");
-            Toast.makeText(this, "تم الحفظ على هذا الجهاز فقط", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تم الحفظ مشفراً على هذا الجهاز فقط", Toast.LENGTH_SHORT).show();
         } catch (JSONException error) {
             Toast.makeText(this, "تعذر حفظ الملاحظة", Toast.LENGTH_SHORT).show();
         }
@@ -131,8 +165,9 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < notes.length(); i++) {
             if (i != index) updated.put(notes.optJSONObject(i));
         }
-        notes = updated;
-        persistNotes();
+        if (!persistNotes(updated)) {
+            Toast.makeText(this, "تعذر تحديث الخزنة الآمنة؛ لم يتم حذف الملاحظة", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void renderNotes() {
@@ -181,9 +216,11 @@ public final class MainActivity extends Activity {
                 .setMessage("هذا الإجراء يحذف الملاحظات المحلية نهائياً من مساحة التطبيق.")
                 .setNegativeButton("إلغاء", null)
                 .setPositiveButton("مسح الكل", (dialog, which) -> {
-                    notes = new JSONArray();
-                    persistNotes();
-                    Toast.makeText(this, "تم مسح المحفوظات المحلية", Toast.LENGTH_SHORT).show();
+                    if (persistNotes(new JSONArray())) {
+                        Toast.makeText(this, "تم مسح المحفوظات المحلية", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "تعذر تحديث الخزنة الآمنة؛ لم تتغير المحفوظات", Toast.LENGTH_LONG).show();
+                    }
                 })
                 .show();
     }
@@ -204,18 +241,21 @@ public final class MainActivity extends Activity {
 
         page.addView(label("SAADA", 30, true));
         page.addView(label("مساعدك المحلي لتنظيم المعرفة", 19, true));
-        TextView subtitle = label("الإصدار 0.2.0 • يعمل دون اتصال بالإنترنت", 13, false);
+        TextView subtitle = label("الإصدار 0.3.0 • يعمل دون اتصال بالإنترنت", 13, false);
         subtitle.setTextColor(0xFF526579);
         page.addView(subtitle);
 
         LinearLayout status = card();
         status.addView(label("حالة التشغيل", 17, true));
-        status.addView(label("جاهز محلياً — لا توجد اتصالات خارجية أو إرسال تلقائي للبيانات.", 14, false));
+        status.addView(label(vaultAvailable
+                ? "جاهز محلياً — لا توجد اتصالات خارجية أو إرسال تلقائي للبيانات."
+                : "تنبيه أمني: تعذر فتح الخزنة. تم إيقاف الحفظ والحذف لحماية بياناتك.",
+                14, false));
         page.addView(status);
 
         LinearLayout privacy = card();
         privacy.addView(label("الخصوصية", 17, true));
-        privacy.addView(label("الملاحظات تُحفظ داخل مساحة التطبيق الخاصة على هذا الهاتف. لا نطلب صلاحية الإنترنت، والنسخ الاحتياطي التلقائي معطّل.", 14, false));
+        privacy.addView(label("الملاحظات مشفّرة باستخدام Android Keystore داخل مساحة التطبيق الخاصة. لا نطلب صلاحية الإنترنت، والنسخ الاحتياطي التلقائي معطّل.", 14, false));
         page.addView(privacy);
 
         LinearLayout knowledge = card();
