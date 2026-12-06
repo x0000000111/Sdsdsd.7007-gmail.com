@@ -5,12 +5,17 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+# Direct script execution sets sys.path[0] to scripts/, not the repository root.
+# Add the root explicitly so both CLI and pytest module imports resolve identically.
+sys.path.insert(0, str(ROOT))
 
 from jsonschema import Draft202012Validator, FormatChecker
 
 from scripts.dual_validation import run_dual_validation
 
-ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schemas" / "learning-audit-event.schema.json"
 
 
