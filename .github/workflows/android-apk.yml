@@ -57,6 +57,8 @@ jobs:
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
           grep -q 'android:usesCleartextTraffic="false"' android/app/src/main/AndroidManifest.xml
           grep -q 'AES/GCM/NoPadding' android/app/src/main/java/org/saada/agent/EncryptedLocalVault.java
+          grep -q 'setKeySize(256)' android/app/src/main/java/org/saada/agent/EncryptedLocalVault.java
+          grep -q 'INDEPENDENT_CALIBRATION_NOT_VERIFIED' android/app/src/main/java/org/saada/agent/SiroDecisionEngine.java
           grep -q 'never replace unreadable encrypted data' android/app/src/main/java/org/saada/agent/MainActivity.java
 
       - name: Build debug APK
