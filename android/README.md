@@ -2,10 +2,13 @@
 
 Native Android prototype, Arabic-first, offline-first.
 
-## Included in version 0.4.0 development
+## Included in version 0.5.0 development
 
 - Includes the 0.3.0 encrypted local notebook features listed below.
-- Adds a standalone deterministic SIRO dual-expert decision gate and unit tests; it is not yet wired to live inference or the app's chat interface.
+- Adds a manual dual-expert comparison panel in the Android app, connected to the deterministic SIRO decision gate.
+- SIRO accepts manually entered expert answers, confidence, evidence counts, OOD estimate, and risk class; it reports accept/review/abstain decisions.
+- Independent calibration is deliberately marked unverified in the UI, so this prototype cannot promote a result to final acceptance.
+- The panel does not run AI models; all expert outputs and assessment values are user-supplied. Unit tests cover the underlying decision gate.
 
 - Arabic home screen and local operating/privacy status.
 - Private local knowledge notebook: add, search, delete individual notes, and clear all notes with confirmation.
@@ -22,8 +25,8 @@ Native Android prototype, Arabic-first, offline-first.
 - Clearing app data, uninstalling the app, device reset, or loss of the Android Keystore key may make notes unrecoverable. Do not treat this prototype as the only copy of important information.
 - This is at-rest encryption, not a guarantee against a compromised or unlocked device.
 - No encrypted export/import or device-to-device migration is included.
-- The Python SAADA engine and dual-engine reasoning are not embedded or connected in this APK. The screen explicitly identifies that work as pending.
-- The debug APK is signed for development, not a production release. It has not been verified on a physical user device.
+- The Python SAADA engine and local inference models are not embedded in this APK. SIRO is connected only to manually supplied expert outputs, not to autonomous model inference.
+- The debug APK is signed for development, not a production release. It has not been verified on a physical user device. The SIRO panel is an engineering prototype, not a validated decision-support or safety-critical system.
 
 ## Build
 
