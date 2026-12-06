@@ -54,6 +54,10 @@ jobs:
             echo "Unexpected INTERNET permission found"
             exit 1
           fi
+          grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:usesCleartextTraffic="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'AES/GCM/NoPadding' android/app/src/main/java/org/saada/agent/EncryptedLocalVault.java
+          grep -q 'never replace unreadable encrypted data' android/app/src/main/java/org/saada/agent/MainActivity.java
 
       - name: Build debug APK
         working-directory: android
