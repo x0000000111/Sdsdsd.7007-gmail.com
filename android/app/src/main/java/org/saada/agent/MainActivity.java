@@ -173,6 +173,13 @@ public final class MainActivity extends Activity {
     private void renderNotes() {
         if (notesContainer == null) return;
         notesContainer.removeAllViews();
+        if (!vaultAvailable) {
+            countLabel.setText("الخزنة الآمنة غير متاحة — لم تُحذف البيانات");
+            notesContainer.addView(label(
+                    "تعذر فك تشفير المحفوظات. أوقف SAADA التعديل لحماية بياناتك؛ لا تمسح بيانات التطبيق.",
+                    14, false));
+            return;
+        }
         countLabel.setText("المحفوظات: " + notes.length() + " / " + MAX_NOTES);
         String query = searchEditor == null ? "" : searchEditor.getText().toString().trim();
         int shown = 0;
