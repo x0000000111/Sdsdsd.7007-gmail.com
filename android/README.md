@@ -2,7 +2,10 @@
 
 Native Android prototype, Arabic-first, offline-first.
 
-## Included in version 0.3.0
+## Included in version 0.4.0 development
+
+- Includes the 0.3.0 encrypted local notebook features listed below.
+- Adds a standalone deterministic SIRO dual-expert decision gate and unit tests; it is not yet wired to live inference or the app's chat interface.
 
 - Arabic home screen and local operating/privacy status.
 - Private local knowledge notebook: add, search, delete individual notes, and clear all notes with confirmation.
