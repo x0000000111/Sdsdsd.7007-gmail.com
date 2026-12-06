@@ -1,0 +1,148 @@
+openapi: 3.1.0
+info:
+  title: SAADA Internal Engine API
+  version: 0.2.0
+  summary: Authenticated task API contract for the read-only-by-default SAADA engine.
+  description: >-
+    This document describes the currently implemented WSGI routes only. It is
+    a contract artifact, not evidence of a running service, TLS termination,
+    deployed identity tenant, or production readiness.
+servers:
+  - url: http://127.0.0.1
+    description: Local loopback example only; production must use approved HTTPS.
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Minimal process health response
+      security: []
+      responses:
+        '200':
+          description: Process is responding; this is not a dependency-readiness guarantee.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+  /v1/tasks:
+    get:
+      operationId: listOwnTasks
+      summary: List tasks owned by the verified identity subject
+      description: The owner is derived only from verified identity claims; clients cannot select another owner.
+      security:
+        - bearerAuth: []
+      x-saada-roles: [reader, operator, security_reviewer]
+      responses:
+        '200':
+          description: Tasks belonging to the authenticated subject.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuditUnavailable'
+    post:
+      operationId: createOwnTask
+      summary: Create a task for the verified identity subject
+      description: Internal task-record creation only; this does not authorize deployment, cloud writes, billing, IAM changes, or external synchronization.
+      security:
+        - bearerAuth: []
+      x-saada-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTask'
+      responses:
+        '201':
+          description: Task created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task]
+                properties:
+                  task:
+                    $ref: '#/components/schemas/Task'
+        '400':
+          description: Invalid request body or task fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuditUnavailable'
+        '500':
+          description: Task operation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token must be verified by the injected trusted identity verifier. Decoded, unverified JWT claims are never accepted.
+  schemas:
+    CreateTask:
+      type: object
+      additionalProperties: false
+      required: [task_id, title]
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Task:
+      type: object
+      description: Repository-defined task representation; concrete storage fields are intentionally not fixed by this API contract.
+      additionalProperties: true
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or unacceptable identity.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Role or action is not permitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AuditUnavailable:
+      description: Required audit append failed; operation fails closed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
