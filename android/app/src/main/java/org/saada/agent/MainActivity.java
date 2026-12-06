@@ -184,15 +184,10 @@ public final class MainActivity extends Activity {
                 if (decision.outcome == SiroDecisionEngine.Outcome.ACCEPT) status = "قبول ضمن الحدود المحددة";
                 else if (decision.outcome == SiroDecisionEngine.Outcome.REVIEW) status = "مراجعة بشرية مطلوبة";
                 else status = "امتناع آمن";
-                result.setText("النتيجة: " + status + "
-السبب: " + decision.reason
-                        + "
-اتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
-                        + "
-أقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
-                        + "
-
-تنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
+                result.setText("النتيجة: " + status + "\\nالسبب: " + decision.reason
+                        + "\\nاتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
+                        + "\\nأقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
+                        + "\\n\\nتنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
             } catch (Exception error) {
                 result.setText("تعذر التقييم: أدخل جميع الحقول بأرقام صحيحة، وتأكد أن النسب بين 0 و100.");
             }
@@ -362,7 +357,7 @@ public final class MainActivity extends Activity {
 
         page.addView(label("SAADA", 30, true));
         page.addView(label("مساعدك المحلي لتنظيم المعرفة", 19, true));
-        TextView subtitle = label("الإصدار 0.3.0 • يعمل دون اتصال بالإنترنت", 13, false);
+        TextView subtitle = label("الإصدار 0.6.0 • يعمل دون اتصال بالإنترنت", 13, false);
         subtitle.setTextColor(0xFF526579);
         page.addView(subtitle);
 
@@ -390,6 +385,7 @@ public final class MainActivity extends Activity {
         noteEditor.setTextDirection(View.TEXT_DIRECTION_RTL);
         noteEditor.setMinLines(3);
         noteEditor.setMaxLines(6);
+        noteEditor.setFilters(new InputFilter[] { new InputFilter.LengthFilter(MAX_NOTE_LENGTH) });
         noteEditor.setPadding(dp(12), dp(10), dp(12), dp(10));
         noteEditor.setBackground(surface(0xFFFFFFFF, 0xFFCBD5E1));
         knowledge.addView(noteEditor, new LinearLayout.LayoutParams(
