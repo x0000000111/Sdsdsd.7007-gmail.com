@@ -8,10 +8,13 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -86,6 +89,102 @@ public final class MainActivity extends Activity {
         button.setBackground(surface(color, 0));
         button.setPadding(dp(12), dp(4), dp(12), dp(4));
         return button;
+    }
+
+
+    private EditText decisionField(String hint, int inputType) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setTextSize(14);
+        field.setSingleLine(true);
+        field.setInputType(inputType);
+        field.setGravity(Gravity.RIGHT);
+        field.setTextDirection(View.TEXT_DIRECTION_RTL);
+        field.setPadding(dp(12), dp(8), dp(12), dp(8));
+        field.setBackground(surface(0xFFFFFFFF, 0xFFCBD5E1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0, dp(4), 0, dp(4));
+        field.setLayoutParams(params);
+        return field;
+    }
+
+    private void addSiroPanel(LinearLayout page) {
+        LinearLayout panel = card();
+        panel.addView(label("بوابة SIRO للمقارنة", 18, true));
+        panel.addView(label("أدخل مخرجات خبيرين للمقارنة التجريبية. هذه الواجهة لا تشغّل نموذج ذكاء اصطناعي؛ ولا تعتبر الثقة أو الأدلة المدخلة حقائق متحققة.", 13, false));
+
+        EditText answerA = decisionField("إجابة الخبير A", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText answerB = decisionField("إجابة الخبير B", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText confidenceA = decisionField("ثقة A من 0 إلى 100", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText confidenceB = decisionField("ثقة B من 0 إلى 100", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText evidenceA = decisionField("عدد أدلة A", InputType.TYPE_CLASS_NUMBER);
+        EditText evidenceB = decisionField("عدد أدلة B", InputType.TYPE_CLASS_NUMBER);
+        EditText ood = decisionField("تقدير خروج السؤال عن النطاق من 0 إلى 100", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+
+        panel.addView(label("مخرجات الخبراء", 14, true));
+        panel.addView(answerA);
+        panel.addView(answerB);
+        panel.addView(label("مدخلات التقييم (يدوية وغير موثقة تلقائياً)", 14, true));
+        panel.addView(confidenceA);
+        panel.addView(confidenceB);
+        panel.addView(evidenceA);
+        panel.addView(evidenceB);
+        panel.addView(ood);
+
+        Spinner risk = new Spinner(this);
+        String[] riskLabels = {"مخاطر منخفضة", "مخاطر متوسطة", "مخاطر عالية", "مخاطر حرجة"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, riskLabels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        risk.setAdapter(adapter);
+        panel.addView(label("تصنيف المخاطر", 14, true));
+        panel.addView(risk);
+
+        TextView result = label("لم يتم إجراء مقارنة بعد.", 14, true);
+        result.setPadding(dp(10), dp(12), dp(10), dp(12));
+        result.setBackground(surface(0xFFEAF0F6, 0xFFCBD5E1));
+        Button evaluate = button("قارن المخرجات عبر SIRO", 0xFF245B83);
+        evaluate.setOnClickListener(v -> {
+            try {
+                String a = answerA.getText().toString().trim();
+                String b = answerB.getText().toString().trim();
+                double ca = Double.parseDouble(confidenceA.getText().toString().trim()) / 100.0;
+                double cb = Double.parseDouble(confidenceB.getText().toString().trim()) / 100.0;
+                int ea = Integer.parseInt(evidenceA.getText().toString().trim());
+                int eb = Integer.parseInt(evidenceB.getText().toString().trim());
+                double outOfDomain = Double.parseDouble(ood.getText().toString().trim()) / 100.0;
+                if (ca < 0 || ca > 1 || cb < 0 || cb > 1 || outOfDomain < 0 || outOfDomain > 1
+                        || ea < 0 || eb < 0 || a.isEmpty() || b.isEmpty()) {
+                    throw new IllegalArgumentException("تحقق من الإجابات والقيم المدخلة.");
+                }
+                SiroDecisionEngine.Risk selectedRisk;
+                switch (risk.getSelectedItemPosition()) {
+                    case 1: selectedRisk = SiroDecisionEngine.Risk.MEDIUM; break;
+                    case 2: selectedRisk = SiroDecisionEngine.Risk.HIGH; break;
+                    case 3: selectedRisk = SiroDecisionEngine.Risk.CRITICAL; break;
+                    default: selectedRisk = SiroDecisionEngine.Risk.LOW;
+                }
+                SiroDecisionEngine.Request request = new SiroDecisionEngine.Request(
+                        new SiroDecisionEngine.ExpertResult("A", a, ca, ea, true),
+                        new SiroDecisionEngine.ExpertResult("B", b, cb, eb, true),
+                        selectedRisk, outOfDomain, false, false);
+                SiroDecisionEngine.Decision decision = new SiroDecisionEngine().evaluate(request);
+                String status;
+                if (decision.outcome == SiroDecisionEngine.Outcome.ACCEPT) status = "قبول ضمن الحدود المحددة";
+                else if (decision.outcome == SiroDecisionEngine.Outcome.REVIEW) status = "مراجعة بشرية مطلوبة";
+                else status = "امتناع آمن";
+                result.setText("النتيجة: " + status + "\nالسبب: " + decision.reason
+                        + "\nاتفاق الخبيرين: " + (decision.agreement ? "نعم" : "لا")
+                        + "\nأقل ثقة مدخلة: " + Math.round(decision.minimumConfidence * 100) + "%"
+                        + "\n\nتنبيه: لا يوجد حتى الآن تقرير معايرة مستقل أو نموذج محلي متصل؛ لذلك لا يسمح هذا الإصدار بالاعتماد النهائي.");
+            } catch (Exception error) {
+                result.setText("تعذر التقييم: أدخل جميع الحقول بأرقام صحيحة، وتأكد أن النسب بين 0 و100.");
+            }
+        });
+        panel.addView(evaluate);
+        panel.addView(result);
+        page.addView(panel);
     }
 
     private JSONArray loadNotes() {
@@ -320,9 +419,11 @@ public final class MainActivity extends Activity {
         clear.setOnClickListener(v -> confirmClearAll());
         page.addView(saved);
 
+        addSiroPanel(page);
+
         LinearLayout engine = card();
-        engine.addView(label("المحرك الذكي", 17, true));
-        engine.addView(label("واجهة إدارة المعرفة المحلية أصبحت عملية. ربط محركي الاستدلال A وB وتشغيل النماذج محلياً ما زال عملاً منفصلاً ولم يُفعّل في هذا الإصدار.", 13, false));
+        engine.addView(label("حالة الذكاء المحلي", 17, true));
+        engine.addView(label("SIRO يقارن مدخلين يقدمهما المستخدم عبر بوابة قرار حتمية. لا توجد نماذج استدلال محلية مدمجة، ولا معايرة مستقلة موثقة، لذلك يظل القبول النهائي معطلاً وتبقى القرارات للمراجعة أو الامتناع.", 13, false));
         page.addView(engine);
 
         TextView footer = label("SAADA • خصوصيتك أولاً • لا خدمات مدفوعة مفعّلة", 12, true);
